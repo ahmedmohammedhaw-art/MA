@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#176950">
+  <title>لوحة الإدارة | نطاقات النظافة</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/app.css">
+  <style>
+    .admin { max-width: 1100px; margin: 0 auto; padding: var(--sp-4); }
+    .toolbar { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: var(--sp-4) 0; align-items: center; }
+    .toolbar .grow { flex: 1; }
+    .login { max-width: 400px; margin: 10vh auto; }
+    .admin .tabs { overflow-x: auto; }
+    .admin .tab { flex-direction: row; justify-content: center; gap: 6px; padding: 10px 14px; font-size: var(--fs-sm); white-space: nowrap; }
+    .geo-box { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; direction: ltr; text-align: left; min-height: 120px; }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); }
+    .actions { display: flex; gap: 6px; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="btn icon-only" href="index.html" aria-label="العودة للخريطة" title="العودة للخريطة">
+      <i data-icon="map"></i>
+    </a>
+    <div class="brand"><b>لوحة الإدارة</b><small id="who"></small></div>
+    <button class="btn" id="btn-logout" hidden><i data-icon="logout" data-size="sm"></i><span>خروج</span></button>
+  </header>
+  <main class="admin" id="root"></main>
+  <div id="modal-root"></div>
+  <script type="module" src="js/admin.js"></script>
+</body>
+</html>

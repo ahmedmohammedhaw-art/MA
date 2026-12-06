@@ -1,0 +1,60 @@
+/* نظام التصميم - المتغيرات الأساسية. غيّر هنا لتتغير ألوان وخطوط كل الموقع */
+:root {
+  /* الألوان */
+  --c-primary: #176950;
+  --c-primary-600: #11523e;
+  --c-primary-50: #e8f3ef;
+  --c-accent: #b7791f;
+  --c-danger: #9b2c2c;
+  --c-info: #2b6cb0;
+  --c-bg: #f5f7f6;
+  --c-surface: #ffffff;
+  --c-surface-2: #f0f3f2;
+  --c-border: #dbe2df;
+  --c-text: #1a2421;
+  --c-text-muted: #5b6b66;
+  --c-on-primary: #ffffff;
+
+  /* الخطوط */
+  --font: 'IBM Plex Sans Arabic', 'Tajawal', 'Segoe UI', Tahoma, sans-serif;
+  --fs-xs: 12px;
+  --fs-sm: 13.5px;
+  --fs-md: 15px;
+  --fs-lg: 18px;
+  --fs-xl: 24px;
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-bold: 700;
+
+  /* المسافات والحواف */
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --shadow-1: 0 1px 2px rgba(20, 40, 33, .08), 0 1px 3px rgba(20, 40, 33, .06);
+  --shadow-2: 0 6px 24px rgba(20, 40, 33, .16);
+
+  /* الأيقونات */
+  --icon-sm: 16px; --icon-md: 20px; --icon-lg: 24px;
+
+  /* التخطيط */
+  --topbar-h: 60px;
+  --sidebar-w: 400px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --c-primary: #3fae8a;
+    --c-primary-600: #5cc3a1;
+    --c-primary-50: #16332a;
+    --c-bg: #101614;
+    --c-surface: #17201d;
+    --c-surface-2: #1e2925;
+    --c-border: #2a3833;
+    --c-text: #e8efec;
+    --c-text-muted: #9bb0a8;
+    --c-on-primary: #0b1713;
+    --shadow-1: 0 1px 2px rgba(0, 0, 0, .4);
+    --shadow-2: 0 6px 24px rgba(0, 0, 0, .5);
+  }
+}

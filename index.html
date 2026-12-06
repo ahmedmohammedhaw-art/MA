@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#176950">
+  <meta name="description" content="اعرف منطقة النظافة والحي من موقعك، وتصفح العقود والأحياء والطرق والمحطات في مكة المكرمة.">
+  <title>نطاقات النظافة | مكة المكرمة</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.15.0/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/app.css">
+  <style>.sidebar{position:relative}.maplibregl-ctrl-bottom-left{inset-inline-start:0}</style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <button class="btn icon-only only-mobile" id="btn-toggle" aria-label="إظهار أو إخفاء القائمة"><i data-icon="menu"></i></button>
+      <div class="brand"><b id="app-title">نطاقات النظافة</b><small id="app-sub"></small></div>
+      <button class="btn" id="btn-export"><i data-icon="download" data-size="sm"></i><span class="lbl2">تصدير</span></button>
+      <a class="btn icon-only" href="admin.html" aria-label="لوحة الإدارة" title="لوحة الإدارة"><i data-icon="lock"></i></a>
+    </header>
+
+    <div class="main">
+      <aside class="sidebar" id="sidebar">
+        <div class="side-head">
+          <div id="demo-note"></div>
+          <div class="search"><i data-icon="search" data-size="sm"></i><input id="q" class="input" type="search" autocomplete="off" placeholder="ابحث عن حي أو عقد أو طريق أو محطة…" aria-label="بحث"></div>
+          <div class="tabs" role="tablist" id="tabs"></div>
+        </div>
+        <div id="results" class="search-results" style="top:128px" hidden></div>
+        <div class="side-body" id="panel" role="tabpanel"></div>
+      </aside>
+
+      <section class="map-area">
+        <div id="map"></div>
+        <div class="map-note" id="map-note" hidden></div>
+        <div class="map-tools">
+          <button class="btn icon-only" id="btn-locate" aria-label="حدد موقعي" title="حدد موقعي"><i data-icon="locate"></i></button>
+          <button class="btn icon-only" id="btn-basemap" aria-label="تبديل الخلفية" title="قمر صناعي / خريطة"><i data-icon="globe"></i></button>
+          <button class="btn icon-only" id="btn-layers" aria-label="الطبقات" title="الطبقات"><i data-icon="layers"></i></button>
+          <!-- العرض ثلاثي الأبعاد: لوحة تحكم (js/view3d.js) -->
+          <button class="btn icon-only btn-3d" id="btn-3d" aria-label="العرض ثلاثي الأبعاد" aria-pressed="false" aria-haspopup="true" title="العرض ثلاثي الأبعاد"><span class="btn-3d-label">3D</span></button>
+        </div>
+        <div class="card pop-3d" id="pop-3d" hidden role="dialog" aria-label="التحكم بالعرض ثلاثي الأبعاد"></div>
+        <!-- أيقونات تفعيل طبقات الخريطة: المسارات، أنواع الطرق، الطرق داخل الأحياء، الحاويات (js/app.js: renderLayerBar) -->
+        <div class="layer-bar" id="layer-bar" role="toolbar" aria-label="طبقات الخريطة"></div>
+        <div class="card" id="layers-pop" hidden style="position:absolute;top:12px;inset-inline-start:64px;z-index:4;min-width:200px"></div>
+        <!-- الشفتات: زر مستقل بموقعه الخاص (ليس ضمن أدوات الخريطة ولا الشريط العلوي)، منطقه في js/shiftspanel.js -->
+        <!-- عمود الأزرار العائمة بتباعد ثابت (من الأعلى): المعدات، النفايات، الشفتات، الساعات الإضافية، الموظفين — منطقها في js/panels.js و js/shiftspanel.js -->
+        <div class="fab-row fab-stack">
+          <button class="shifts-fab equipment" id="btn-equipment" type="button" aria-haspopup="dialog" title="المعدات — الثقيلة والآلات والخفيفة">
+            <span class="shifts-fab-icon"><i data-icon="screwdriver"></i></span>
+            <span class="shifts-fab-text"><b>المعدات</b><small data-fab-sub>…</small></span>
+          </button>
+          <button class="shifts-fab waste" id="btn-waste" type="button" aria-haspopup="dialog" title="النفايات — الحاويات حسب الحجم">
+            <span class="shifts-fab-icon"><i data-icon="bin"></i></span>
+            <span class="shifts-fab-text"><b>النفايات</b><small data-fab-sub>…</small></span>
+          </button>
+          <button class="shifts-fab" id="btn-shifts" type="button" aria-haspopup="dialog" title="الشفتات — الشفت النشط والجدول">
+            <span class="shifts-fab-icon"><i data-icon="clock"></i></span>
+            <span class="shifts-fab-text"><b>الشفتات</b><small data-fab-sub aria-live="polite">…</small></span>
+          </button>
+          <!-- الساعات الإضافية: الجمعة والسبت (البونس تايم) — بنفس شكل الشفتات، منطقه في js/shiftspanel.js -->
+          <button class="shifts-fab overtime" id="btn-overtime" type="button" aria-haspopup="dialog" title="الساعات الإضافية — الجمعة والسبت">
+            <span class="shifts-fab-icon"><i data-icon="clock-plus"></i></span>
+            <span class="shifts-fab-text"><b>الساعات الإضافية</b><small data-fab-sub aria-live="polite">…</small></span>
+          </button>
+          <button class="shifts-fab employees" id="btn-employees" type="button" aria-haspopup="dialog" title="الموظفين — العمال والمشرفون والمراقبون">
+            <span class="shifts-fab-icon"><i data-icon="users"></i></span>
+            <span class="shifts-fab-text"><b>الموظفين</b><small data-fab-sub>…</small></span>
+          </button>
+        </div>
+      </section>
+    </div>
+  </div>
+  <div id="modal-root"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.15.0/dist/maplibre-gl.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

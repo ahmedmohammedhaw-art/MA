@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>نظام التصميم | نطاقات النظافة</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/app.css">
+  <style>.ds{max-width:960px;margin:0 auto;padding:24px 16px}.ds section{margin-bottom:32px}.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.sw{width:96px}.sw i{display:block;height:48px;border-radius:8px;border:1px solid var(--c-border)}.sw span{font-size:12px;color:var(--c-text-muted)}</style>
+</head>
+<body>
+<main class="ds">
+  <h1>نظام التصميم</h1>
+  <p>كل القيم في <code>css/tokens.css</code> والمكوّنات في <code>css/app.css</code> والأيقونات في <code>js/icons.js</code>. غيّر هناك فيتغير كل الموقع.</p>
+
+  <section><h2>الألوان</h2><div class="row" id="colors"></div></section>
+  <section><h2>الخطوط</h2>
+    <div style="font-size:var(--fs-xl);font-weight:700">عنوان كبير ٢٤</div><div style="font-size:var(--fs-lg);font-weight:700">عنوان ١٨</div><div>نص أساسي ١٥ — اعرف نطاقك أينما كنت</div><div style="font-size:var(--fs-sm);color:var(--c-text-muted)">نص ثانوي ١٣٫٥</div></section>
+  <section><h2>الأيقونات (sm=16 · md=20 · lg=24)</h2><div class="row" id="icons"></div></section>
+  <section><h2>الأزرار</h2><div class="row"><button class="btn primary">أساسي</button><button class="btn">عادي</button><button class="btn danger">حذف</button><button class="btn ghost">شفاف</button><button class="btn icon-only" aria-label="بحث"><i data-icon="search"></i></button><button class="btn sm">صغير</button></div></section>
+  <section><h2>الحقول والشرائح والشارات</h2><div class="row" style="align-items:flex-start"><div class="field" style="width:260px"><label>اسم الحقل</label><input class="input" placeholder="اكتب هنا"></div><div class="chips"><button class="chip" aria-pressed="true">محدد</button><button class="chip" aria-pressed="false">غير محدد</button></div><span class="badge">شارة</span><span class="badge" style="--badge:#b7791f">تنبيه</span><span class="badge" style="--badge:#9b2c2c">منتهي</span></div></section>
+  <section><h2>القوائم والبطاقات</h2><div class="row" style="align-items:stretch"><div class="list" style="width:340px"><button class="list-item"><span class="glyph"><i data-icon="file-text"></i></span><span class="grow"><div class="title">عنصر قائمة</div><div class="sub">وصف مختصر</div></span><i data-icon="chevron-left" data-size="sm"></i></button></div><div class="card" style="width:300px"><b>بطاقة</b><p style="margin:4px 0 0">محتوى البطاقة.</p></div></div></section>
+  <section><h2>الجداول</h2><div class="table-wrap"><table class="table"><thead><tr><th>الاسم</th><th>الحالة</th></tr></thead><tbody><tr><td>صف ١</td><td><span class="badge">ساري</span></td></tr><tr><td>صف ٢</td><td><span class="badge" style="--badge:#9b2c2c">منتهي</span></td></tr></tbody></table></div></section>
+  <section><h2>النوافذ والتنبيهات</h2><div class="row"><button class="btn" id="open-modal">فتح نافذة</button><div class="notice"><i data-icon="info" data-size="sm"></i><span>تنبيه عام</span></div></div></section>
+  <section><h2>عناصر الخريطة</h2><div class="row"><div class="pin" style="--pin:#176950"><i data-icon="truck" data-size="sm"></i></div><div class="pin" style="--pin:#2b6cb0"><i data-icon="warehouse" data-size="sm"></i></div><div class="pin" style="--pin:#b7791f"><i data-icon="bus" data-size="sm"></i></div><div class="zone-label" style="--zl:#2b6cb0">النطاق الثاني</div><div class="hood-label">العزيزية</div><div class="me-dot"></div></div></section>
+</main>
+<div id="modal-root"></div>
+<script type="module">
+  import { hydrateIcons, iconNames, icon } from './js/icons.js';
+  import { openModal } from './js/ui.js';
+  const vars = ['--c-primary','--c-primary-50','--c-accent','--c-danger','--c-info','--c-bg','--c-surface','--c-border','--c-text','--c-text-muted'];
+  document.getElementById('colors').innerHTML = vars.map((v) => `<div class="sw"><i style="background:var(${v})"></i><span dir="ltr">${v}</span></div>`).join('');
+  document.getElementById('icons').innerHTML = iconNames().map((n) => `<div style="text-align:center;width:84px">${icon(n, 'lg')}<div style="font-size:11px;color:var(--c-text-muted)">${n}</div></div>`).join('');
+  hydrateIcons();
+  document.getElementById('open-modal').onclick = () => openModal({ title: 'نافذة منبثقة', body: '<p>هذا محتوى النافذة.</p>', footer: '<button class="btn" data-close>إغلاق</button>' });
+</script>
+</body>
+</html>
