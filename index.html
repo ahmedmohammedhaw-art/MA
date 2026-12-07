@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#176950">
+  <meta name="theme-color" content="#6f52a3">
   <meta name="description" content="اعرف منطقة النظافة والحي من موقعك، وتصفح العقود والأحياء والطرق والمحطات في مكة المكرمة.">
   <title>نطاقات النظافة | مكة المكرمة</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -26,6 +26,9 @@
 
     <div class="main">
       <aside class="sidebar" id="sidebar">
+        <!-- الشاشات الكبيرة: اسحب الحافة لتغيير عرض الشريط — الجوال: اسحب المقبض لأعلى/لأسفل (js/sheet.js) -->
+        <div class="side-resizer" id="side-resizer" role="separator" aria-orientation="vertical" aria-label="تغيير عرض الشريط" tabindex="0" title="اسحب لتغيير العرض · نقرتان للعرض الافتراضي"><span></span></div>
+        <div class="sheet-handle" id="sheet-handle" role="button" tabindex="0" aria-label="اسحب لتكبير أو تصغير القائمة"><span></span></div>
         <div class="side-head">
           <div id="demo-note"></div>
           <div class="search"><i data-icon="search" data-size="sm"></i><input id="q" class="input" type="search" autocomplete="off" placeholder="ابحث عن حي أو عقد أو طريق أو محطة…" aria-label="بحث"></div>

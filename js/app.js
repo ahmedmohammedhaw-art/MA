@@ -13,6 +13,7 @@ import { initEmployeesPanel, initWastePanel, initEquipmentPanel } from './panels
 import { BINS, BIN_SIZES, CONTAINER_TOTAL, EQUIPMENT_GROUPS, buildWorkforce } from './assets.js';
 import { ROAD_KINDS, areaKm2, hoodContainers, hoodRoads, zoneRoadKm, namedRoads } from './nestats.js';
 import { init3D } from './view3d.js';
+import { initSheet, setSheet } from './sheet.js';
 import { $, $$, esc, fmtNum, toast, download, openModal, statusBadge, fieldText, rowStyle, rowSubtitle, refName } from './ui.js';
 
 const state = {
@@ -46,11 +47,11 @@ const myStations = () => state.data.stations.filter((s) => MY_ZONE_IDS().include
 const store = createStore();
 
 const TABS = [
-  { id: 'where', label: 'نطاقي', icon: 'map-pin' },
-  { id: 'contracts', label: 'العقود', icon: 'file-text' },
-  { id: 'neighborhoods', label: 'الأحياء', icon: 'building' },
-  { id: 'transport', label: 'الطرق والنقل', icon: 'route' },
-  { id: 'stats', label: 'إحصائيات', icon: 'chart' },
+  { id: 'where', label: 'نطاقي', icon: 'map-pin', color: '#f2775f' },
+  { id: 'contracts', label: 'العقود', icon: 'file-text', color: '#d99a2b' },
+  { id: 'neighborhoods', label: 'الأحياء', icon: 'building', color: '#2fa595' },
+  { id: 'transport', label: 'الطرق والنقل', icon: 'route', color: '#3d97d8' },
+  { id: 'stats', label: 'إحصائيات', icon: 'chart', color: '#d9609c' },
 ];
 
 // ---------------- التشغيل ----------------
@@ -79,7 +80,8 @@ async function boot() {
 }
 
 function bindStaticEvents() {
-  $('#btn-toggle').addEventListener('click', () => $('#sidebar').classList.toggle('collapsed'));
+  $('#btn-toggle').addEventListener('click', () => setSheet($('#sidebar').classList.contains('collapsed') ? 'half' : 'peek'));
+  initSheet({ onResize: () => { if (mapLoaded) map.resize?.(); } });
   $('#btn-export').addEventListener('click', openExport);
   $('#btn-locate').addEventListener('click', locateMe);
   $('#btn-basemap').addEventListener('click', toggleBasemap);
@@ -106,7 +108,7 @@ function bindStaticEvents() {
 
 // ---------------- التبويبات ----------------
 function renderTabs() {
-  $('#tabs').innerHTML = TABS.map((t) => `<button class="tab" role="tab" data-tab="${t.id}" aria-selected="${state.tab === t.id}">${icon(t.icon, 'sm')}<span>${t.label}</span></button>`).join('');
+  $('#tabs').innerHTML = TABS.map((t) => `<button class="tab" role="tab" data-tab="${t.id}" aria-selected="${state.tab === t.id}" style="--tc:${t.color}"><span class="tab-ic">${icon(t.icon, 'sm')}</span><span>${t.label}</span></button>`).join('');
   $$('#tabs .tab').forEach((b) => b.addEventListener('click', () => {
     state.tab = b.dataset.tab; state.detail = null;
     if (state.tab !== 'neighborhoods' && state.hoodList) { state.hoodList = false; refreshHoodList(); setSelected(null, 'neighborhoods'); }
@@ -335,6 +337,8 @@ function renderDetail() {
 function renderSearch(text) {
   const box = $('#results');
   if (!text.trim()) { box.hidden = true; return; }
+  // تحت حقل البحث مباشرة مهما تغيّر ارتفاع ما فوقه (مقبض السحب في الجوال، الملاحظة التجريبية)
+  box.style.top = `${Math.round($('#q').getBoundingClientRect().bottom - $('#sidebar').getBoundingClientRect().top + 6)}px`;
   // نتائج البحث من «النطاق الثاني» فقط
   const mineIds = MY_ZONE_IDS();
   const hoodIds = new Set(listedHoods().map((h) => h.id));

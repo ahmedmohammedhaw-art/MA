@@ -1,18 +1,18 @@
 /* نظام التصميم - المتغيرات الأساسية. غيّر هنا لتتغير ألوان وخطوط كل الموقع */
 :root {
   /* الألوان */
-  --c-primary: #176950;
-  --c-primary-600: #11523e;
-  --c-primary-50: #e8f3ef;
+  --c-primary: #6f52a3;
+  --c-primary-600: #5a4089;
+  --c-primary-50: #f1ecf8;
   --c-accent: #b7791f;
   --c-danger: #9b2c2c;
   --c-info: #2b6cb0;
-  --c-bg: #f5f7f6;
+  --c-bg: #f7f5fa;
   --c-surface: #ffffff;
-  --c-surface-2: #f0f3f2;
-  --c-border: #dbe2df;
-  --c-text: #1a2421;
-  --c-text-muted: #5b6b66;
+  --c-surface-2: #f1eef6;
+  --c-border: #e2dcea;
+  --c-text: #221d2b;
+  --c-text-muted: #6a6276;
   --c-on-primary: #ffffff;
 
   /* الخطوط */
@@ -31,8 +31,8 @@
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 18px;
-  --shadow-1: 0 1px 2px rgba(20, 40, 33, .08), 0 1px 3px rgba(20, 40, 33, .06);
-  --shadow-2: 0 6px 24px rgba(20, 40, 33, .16);
+  --shadow-1: 0 1px 2px rgba(40, 25, 60, .08), 0 1px 3px rgba(40, 25, 60, .06);
+  --shadow-2: 0 6px 24px rgba(40, 25, 60, .16);
 
   /* الأيقونات */
   --icon-sm: 16px; --icon-md: 20px; --icon-lg: 24px;
@@ -44,16 +44,16 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --c-primary: #3fae8a;
-    --c-primary-600: #5cc3a1;
-    --c-primary-50: #16332a;
-    --c-bg: #101614;
-    --c-surface: #17201d;
-    --c-surface-2: #1e2925;
-    --c-border: #2a3833;
-    --c-text: #e8efec;
-    --c-text-muted: #9bb0a8;
-    --c-on-primary: #0b1713;
+    --c-primary: #b39ddb;
+    --c-primary-600: #c8b6e8;
+    --c-primary-50: #2a2238;
+    --c-bg: #14111a;
+    --c-surface: #1c1824;
+    --c-surface-2: #241f2e;
+    --c-border: #352e42;
+    --c-text: #eee9f5;
+    --c-text-muted: #a99fba;
+    --c-on-primary: #1a1424;
     --shadow-1: 0 1px 2px rgba(0, 0, 0, .4);
     --shadow-2: 0 6px 24px rgba(0, 0, 0, .5);
   }

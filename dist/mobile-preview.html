@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>معاينة الجوال | نطاقات النظافة</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; gap: 18px; padding: 24px; font-family: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, sans-serif; color: #eee9f5;
+    background: radial-gradient(1200px 600px at 80% -10%, #3a2d55 0%, transparent 60%), radial-gradient(900px 500px at 0% 110%, #2c4152 0%, transparent 60%), #14111a; }
+  .bar { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; align-items: center; }
+  .bar b { margin-inline-end: 8px; font-size: 15px; }
+  .bar button { font: inherit; font-size: 13px; padding: 7px 14px; border-radius: 999px; border: 1px solid rgba(203, 185, 255, .3); background: rgba(185, 167, 236, .1); color: inherit; cursor: pointer; }
+  .bar button.on { background: linear-gradient(150deg, #c8b6e8, #8f7ad6); color: #1d1727; border-color: transparent; font-weight: 700; }
+  .phone { position: relative; padding: 14px; border-radius: 52px; background: linear-gradient(160deg, #2b2638, #110e17); box-shadow: 0 0 0 2px #3a3348, 0 30px 80px rgba(0, 0, 0, .6), inset 0 0 0 1px rgba(255, 255, 255, .06); transition: width .3s, height .3s; }
+  .phone::before { content: ''; position: absolute; top: 22px; left: 50%; width: 110px; height: 28px; margin-left: -55px; border-radius: 20px; background: #000; z-index: 2; }
+  .screen { display: block; border: 0; border-radius: 40px; background: #000; transition: width .3s, height .3s; }
+  .phone.small::before { width: 0; height: 0; }
+  .phone.small .screen { border-radius: 26px; }
+  .phone.small { border-radius: 36px; }
+  p { margin: 0; font-size: 12px; opacity: .6; text-align: center; }
+</style>
+</head>
+<body>
+  <div class="bar"><b>معاينة الجوال</b>
+    <button data-w="390" data-h="844" class="on">آيفون 14 / 15</button>
+    <button data-w="430" data-h="932">آيفون برو ماكس</button>
+    <button data-w="360" data-h="780" data-small>أندرويد</button>
+    <button data-w="768" data-h="1024" data-small>آيباد</button>
+  </div>
+  <div class="phone" id="phone"><iframe class="screen" id="screen" src="nitaqat.html" title="نطاقات النظافة على الجوال" width="390" height="844"></iframe></div>
+  <p>هذه معاينة فقط — على الجوال الحقيقي افتح الملف nitaqat.html مباشرة. اسحب مقبض القائمة السفلية لأعلى أو لأسفل.</p>
+<script>
+  const fit = () => { const s = document.getElementById('screen'); const k = Math.min(1, (innerHeight - 150) / (+s.height + 28)); document.getElementById('phone').style.transform = `scale(${k})`; document.getElementById('phone').style.transformOrigin = 'top center'; };
+  document.querySelectorAll('[data-w]').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('[data-w]').forEach((x) => x.classList.toggle('on', x === b));
+    const s = document.getElementById('screen'); s.width = b.dataset.w; s.height = b.dataset.h;
+    document.getElementById('phone').classList.toggle('small', b.hasAttribute('data-small'));
+    fit();
+  }));
+  addEventListener('resize', fit); fit();
+</script>
+</body>
+</html>

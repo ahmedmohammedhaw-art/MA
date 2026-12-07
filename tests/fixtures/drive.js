@@ -277,6 +277,28 @@ window.addEventListener('load', () => setTimeout(async () => {
   document.querySelector('#btn-layers').click();
   ok('3d: layers button closes 3d panel', p3.hidden);
   document.querySelector('#btn-layers').click();
+  // ---- الثيم والأيقونات والشريط ----
+  ok('theme: primary is mauve, not green', /^#6f52a3$|^#b39ddb$/i.test(getComputedStyle(document.documentElement).getPropertyValue('--c-primary').trim()));
+  ok('tabs: each tab icon has its own color', new Set([...document.querySelectorAll('#tabs .tab')].map((t) => t.style.getPropertyValue('--tc'))).size === 5 && document.querySelectorAll('#tabs .tab-ic').length === 5);
+  ok('map fabs: each its own color', new Set([...fab.parentElement.children].map((b) => getComputedStyle(b).getPropertyValue('--fc').trim())).size === 5);
+  ok('map tools: each its own color', new Set(['#btn-locate', '#btn-basemap', '#btn-layers', '#btn-3d'].map((s) => getComputedStyle(document.querySelector(s)).getPropertyValue('--tc').trim())).size === 4);
+  if (window.matchMedia('(max-width: 860px)').matches) {
+    const hd = document.querySelector('#sheet-handle');
+    ok('mobile: sheet handle shown, resizer hidden', getComputedStyle(hd).display !== 'none' && getComputedStyle(document.querySelector('#side-resizer')).display === 'none');
+    hd.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    ok('mobile: sheet goes full', document.querySelector('#sidebar').classList.contains('full'));
+    hd.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })); hd.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    ok('mobile: sheet collapses to peek', document.querySelector('#sidebar').classList.contains('collapsed') && getComputedStyle(document.querySelector('#tabs')).display !== 'none');
+    hd.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+  } else {
+    const sb = document.querySelector('#sidebar'), rz = document.querySelector('#side-resizer');
+    const w0 = sb.getBoundingClientRect().width;
+    rz.dispatchEvent(new KeyboardEvent('keydown', { key: getComputedStyle(sb).direction === 'rtl' ? 'ArrowLeft' : 'ArrowRight', bubbles: true }));
+    const w1 = sb.getBoundingClientRect().width;
+    ok('sidebar: resizable (keyboard) and saved', w1 > w0 && Number(localStorage.getItem('nc:ui:sidebarW')) === Math.round(w1));
+    rz.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    ok('sidebar: double click resets width', Math.round(sb.getBoundingClientRect().width) === Math.round(w0) && !localStorage.getItem('nc:ui:sidebarW'));
+  }
   const r = document.createElement('pre'); r.id = 'report'; r.textContent = out.join('\n') + '\nERRORS: ' + errs.join(' ; '); document.body.appendChild(r);
 }, 600));
 window.__errs = [];
