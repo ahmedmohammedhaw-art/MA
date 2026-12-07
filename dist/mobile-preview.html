@@ -7,7 +7,7 @@
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
-  body { margin: 0; min-height: 100vh; display: grid; place-items: center; gap: 18px; padding: 24px; font-family: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, sans-serif; color: #eee9f5;
+  body { margin: 0; min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 16px; font-family: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, sans-serif; color: #eee9f5;
     background: radial-gradient(1200px 600px at 80% -10%, #3a2d55 0%, transparent 60%), radial-gradient(900px 500px at 0% 110%, #2c4152 0%, transparent 60%), #14111a; }
   .bar { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; align-items: center; }
   .bar b { margin-inline-end: 8px; font-size: 15px; }
@@ -32,7 +32,7 @@
   <div class="phone" id="phone"><iframe class="screen" id="screen" src="nitaqat.html" title="نطاقات النظافة على الجوال" width="390" height="844"></iframe></div>
   <p>هذه معاينة فقط — على الجوال الحقيقي افتح الملف nitaqat.html مباشرة. اسحب مقبض القائمة السفلية لأعلى أو لأسفل.</p>
 <script>
-  const fit = () => { const s = document.getElementById('screen'); const k = Math.min(1, (innerHeight - 150) / (+s.height + 28)); document.getElementById('phone').style.transform = `scale(${k})`; document.getElementById('phone').style.transformOrigin = 'top center'; };
+  const fit = () => { const s = document.getElementById('screen'); const k = Math.min(1, (innerHeight - 140) / (+s.height + 28)); document.getElementById('phone').style.zoom = String(k); };
   document.querySelectorAll('[data-w]').forEach((b) => b.addEventListener('click', () => {
     document.querySelectorAll('[data-w]').forEach((x) => x.classList.toggle('on', x === b));
     const s = document.getElementById('screen'); s.width = b.dataset.w; s.height = b.dataset.h;

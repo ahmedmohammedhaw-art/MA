@@ -551,4 +551,7 @@ fieldset.shift-edit legend { padding: 0 var(--sp-2); font-weight: var(--fw-bold)
   .fab-stack .shifts-fab-icon { width: 36px; height: 36px; }
   #demo-note .notice span { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
   #demo-note .notice { padding: 5px 10px; }
-}
+}/* القوائم لا تتجاوز عرض الشريط (النص الطويل يُختصر بنقاط بدل شريط تمرير أفقي) + أشرطة تمرير رفيعة بلون الثيم */
+.list { grid-template-columns: minmax(0, 1fr); }
+.side-body { overflow-x: hidden; }
+.side-body, .modal, .search-results, .pop-3d { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--c-primary) 55%, transparent) transparent; }
