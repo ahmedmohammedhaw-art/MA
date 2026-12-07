@@ -13,18 +13,22 @@ window.addEventListener('load', () => setTimeout(async () => {
     const mids = []; for (const f of ref) { const ls = f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.coordinates; for (const l of ls) for (let i = 1; i < l.length; i++) mids.push([(l[i - 1][0] + l[i][0]) / 2, (l[i - 1][1] + l[i][1]) / 2]); }
     ok('reference roads clipped to NE zone', ref.length > 3000 && mids.length > 0 && mids.every(inPoly) && window.__log.includes('layer roads-ref-line'));
   }  ok('no pins/stickers: trucks are map symbols', document.querySelectorAll('.pin, .truck').length === 0 && logs.includes('layer trucks') && /image truck-1 \d+x\d+/.test(logs) && /image truck-2 \d+x\d+/.test(logs) && /image bin-green-open \d+x\d+/.test(logs) && /image bin-grey \d+x\d+/.test(logs));
-  ok('truck routes drawn with start/end labels', logs.includes('setData truck-routes 12') && logs.includes('layer truck-routes-line') && document.querySelectorAll('.route-end.start').length === 12 && document.querySelectorAll('.route-end.end').length === 12 && [...document.querySelectorAll('.route-end.start')].every((e) => e.textContent === 'البداية') && [...document.querySelectorAll('.route-end.end')].every((e) => e.textContent === 'النهاية'));
+  ok('truck routes drawn with start/end labels', logs.includes('setData truck-routes 14') && logs.includes('layer truck-routes-line') && document.querySelectorAll('.route-end.start').length === 14 && document.querySelectorAll('.route-end.end').length === 14 && [...document.querySelectorAll('.route-end.start')].every((e) => e.textContent === 'البداية') && [...document.querySelectorAll('.route-end.end')].every((e) => e.textContent === 'النهاية'));
   {
     const zg = window.__map.sources.zones.data.features[0].geometry;
     const inZ = ([x, y]) => { let ins = false; for (const ring of (zg.type === 'Polygon' ? zg.coordinates : zg.coordinates.flat())) for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [xi, yi] = ring[i], [xj, yj] = ring[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) ins = !ins; } return ins; };
+    // داخل النطاق أو داخل أحد أحيائه الـ11 (حي كدي يقع معظمه خارج حد النطاق)
+    const hoodsG = window.__map.sources['hood-list'].data.features.map((f) => f.geometry);
+    const inPolyG = (g, [x, y]) => { let ins = false; for (const ring of (g.type === 'Polygon' ? g.coordinates : g.coordinates.flat())) for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [xi, yi] = ring[i], [xj, yj] = ring[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) ins = !ins; } return ins; };
+    const inZH = (p) => inZ(p) || hoodsG.some((g) => inPolyG(g, p));
     const pos = () => (window.__map.sources.trucks.data?.features || []).map((f) => [...f.geometry.coordinates]);
-    for (let k = 0; k < 25 && pos().length < 12; k++) await new Promise((r) => setTimeout(r, 400));
+    for (let k = 0; k < 25 && pos().length < 14; k++) await new Promise((r) => setTimeout(r, 400));
     const a = pos(); let b = a;
     for (let k = 0; k < 15 && b.every((p, i) => a[i] && p[0] === a[i][0] && p[1] === a[i][1]); k++) { await new Promise((r) => setTimeout(r, 400)); b = pos(); }
     window.__truckDiag = { la: a.length, lb: b.length, moved: b.filter((p, i) => a[i] && (p[0] !== a[i][0] || p[1] !== a[i][1])).length, out: b.filter((p) => !inZ(p)).length };
-    ok('trucks move continuously inside the zone',a.length === 12 && b.length === 12 && b.some((p, i) => p[0] !== a[i][0] || p[1] !== a[i][1]) && b.every(inZ) && window.__map.sources.trucks.data.features.every((f) => typeof f.properties.bearing === 'number'));
+    ok('trucks move continuously inside the zone',a.length === 14 && b.length === 14 && b.some((p, i) => p[0] !== a[i][0] || p[1] !== a[i][1]) && b.every(inZH) && window.__map.sources.trucks.data.features.every((f) => typeof f.properties.bearing === 'number'));
     const bins = window.__map.sources.containers.data.features;
-    ok('containers spread inside the zone', bins.length === 87 && bins.every((f) => inZ(f.geometry.coordinates)) && logs.includes('layer containers'));
+    ok('containers spread inside the zone', bins.length === 87 && bins.every((f) => inZH(f.geometry.coordinates)) && logs.includes('layer containers'));
     ok('hood separator lines always shown', window.__map.sources['hood-list'].data.features.length === 11 && logs.includes('layer hood-list-line'));
     const bar = document.querySelectorAll('#layer-bar .layer-btn');
     ok('layer bar: only routes, trucks, containers', [...bar].map((b) => b.dataset.layer).join() === 'routes,trucks,containers');
@@ -32,8 +36,8 @@ window.addEventListener('load', () => setTimeout(async () => {
     document.querySelector('[data-layer="routes"]').click();
     ok('toggle routes hides lines and words', window.__log.includes('vis truck-routes-line none') && document.querySelectorAll('.route-end').length === 0);
     document.querySelector('[data-layer="routes"]').click();
-    ok('routes back on', document.querySelectorAll('.route-end').length === 24);
-    ok('every container belongs to a route', bins.every((f) => /^route-\d+$/.test(f.properties.route)) && new Set(bins.map((f) => f.properties.route)).size === 12);
+    ok('routes back on', document.querySelectorAll('.route-end').length === 28);
+    ok('every container belongs to a route', bins.every((f) => /^route-\d+$/.test(f.properties.route)) && new Set(bins.map((f) => f.properties.route)).size === 14);
     ok('layer bar: no pedestrian, trucks next to containers', !document.querySelector('[data-layer="pedestrian"]') && document.querySelector('[data-layer="trucks"]').nextElementSibling?.dataset.layer === 'containers');
     document.querySelector('[data-layer="trucks"]').click();
     ok('toggle trucks', window.__log.includes('vis trucks none'));
@@ -66,6 +70,8 @@ window.addEventListener('load', () => setTimeout(async () => {
     const nums = (s) => Number(String(s).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٫]/g, '.').replace(/[^\d.]/g, ''));
     const subs = [...document.querySelectorAll('#panel .hood-sub')].map((e) => [...e.querySelectorAll('span')].map((s) => s.textContent));
     ok('hoods: each shows containers + road km', subs.length === 11 && subs.every(([a, b]) => /حاوية/.test(a) && /كم طرق/.test(b)) && subs.reduce((t, [a]) => t + nums(a), 0) >= 80 && subs.reduce((t, [a]) => t + nums(a), 0) <= 87 && subs.every(([, b]) => nums(b) > 0));
+    const inPolyG = (g, [x, y]) => { let ins = false; for (const ring of (g.type === 'Polygon' ? g.coordinates : g.coordinates.flat())) for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [xi, yi] = ring[i], [xj, yj] = ring[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) ins = !ins; } return ins; };
+    ok('hoods: every hood has containers and a truck route', subs.every(([a]) => nums(a) > 0) && window.__map.sources['hood-list'].data.features.every((h) => window.__map.sources['truck-routes'].data.features.some((r) => r.geometry.coordinates.some((p) => inPolyG(h.geometry, p)))));
     ok('hoods: zone header (NE only)', /شمالي شرقي/.test(document.querySelector('#panel .zone-head').textContent));
   }
   document.querySelector('[data-open="neighborhoods:hood-33"]').click();
@@ -234,7 +240,7 @@ window.addEventListener('load', () => setTimeout(async () => {
   ok('equipment: machines without containers, sweeper truck icon', !m().querySelector('[data-item="الحاويات"]') && item('جزازات العشب') === ar(60) && item('المكانس الكهربائية') === ar(33) && m().querySelectorAll('[data-group="machines"] .eq-item').length === 2);
   ok('equipment: fab icon is a screwdriver', document.querySelector('#btn-equipment .shifts-fab-icon svg').innerHTML.includes('m18.5 2.5 3 3'));
   ok('equipment: light counts', item('المكانس') === ar(270) && item('مقصات الأشجار') === ar(130) && item('المفكات') === ar(505));
-  ok('equipment: heavy = trucks on map', item('ناقلات نفايات ضاغطة') === ar(12));
+  ok('equipment: heavy = trucks on map', item('ناقلات نفايات ضاغطة') === ar(14));
   document.querySelector('#modal-root [data-close]').click();
   // ---- العرض ثلاثي الأبعاد ----
   const b3 = document.querySelector('#btn-3d'), p3 = document.querySelector('#pop-3d'), M = window.__map;
