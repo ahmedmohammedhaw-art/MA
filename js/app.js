@@ -745,7 +745,8 @@ function showRoad(name) {
 
 function pickPoint(pt, { fly = false } = {}) {
   // «نطاقي» يحدد مكان الموقع في الخريطة كلها (أي نطاق وأي حي)، والعقد يظهر فقط إن كان الموقع داخل النطاق الثاني
-  const res = resolveLocation(pt, state.data);
+  // الأحياء المعتمدة فقط (الـ11 في «النطاق الثاني») — لا تظهر أسماء أحياء توضيحية من خارج النطاق
+  const res = resolveLocation(pt, { ...state.data, neighborhoods: listedHoods() });
   if (res.contract && !MY_ZONE_IDS().includes(res.contract.zone_id)) res.contract = null;
   state.picked = { pt, res };
   state.tab = 'where';

@@ -6,7 +6,9 @@ import { CONFIG } from './config.js';
 import { ENTITIES, ENTITY_KEYS, EXTRA_TABLES } from './schema.js';
 import { buildSeed, SEED_SHIFTS, SEED_OVERTIME, realHoods, SEED_HOODS_VERSION, neZone, SEED_NE_ZONE_VERSION, neStations, SEED_NE_STATIONS_VERSION } from './seed.js';
 
-export const newId = () => globalThis.crypto?.randomUUID?.() ?? 'id' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+const NE_DEMO_HOODS_FIX = '2026-12-07-ne-demo-hoods';
+const SHIFT_8H_FIX = '2026-12-07-8h';
+export const newId =() => globalThis.crypto?.randomUUID?.() ?? 'id' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
 
 const emptyData = () => Object.fromEntries(ENTITY_KEYS.map((k) => [k, []]));
 
@@ -46,6 +48,12 @@ export function createLocalAdapter(storage = globalThis.localStorage) {
       write('stations', [...rows.filter((s) => !(s.zone_id === 'z2' && /^s\d+$/.test(s.id))), ...neStations().filter((s) => !have.has(s.id))]);
       storage.setItem('nc:nestations', SEED_NE_STATIONS_VERSION);
     }
+    // الأحياء التوضيحية القديمة داخل «شمالي شرقي» (الزاهر، الرصيفة، الشوقية، العتيبية) ليست من النطاق: تُحذف مرة واحدة
+    if (storage.getItem('nc:nedemohoods') !== NE_DEMO_HOODS_FIX) {
+      const rows = read('neighborhoods') || [];
+      write('neighborhoods', rows.filter((n) => !(n.zone_id === 'z2' && /^n\d+$/.test(n.id))));
+      storage.setItem('nc:nedemohoods', NE_DEMO_HOODS_FIX);
+    }
   };
   // جدول الشفتات مستقل: يُزرع مرة واحدة فقط (لا يُعاد بعد أن يحذف المدير شفتات)، ولا يمسّه «تحميل بيانات تجريبية»
   const ensureShifts = () => {
@@ -58,7 +66,23 @@ export function createLocalAdapter(storage = globalThis.localStorage) {
     if (read('overtime') === null) write('overtime', SEED_OVERTIME.map((s) => ({ ...s })));
     storage.setItem('nc:overtime-seeded', '1');
   };
-  const prep = (entity) => { ensure(); if (entity === 'shifts') ensureShifts(); if (entity === 'overtime') ensureOvertime(); };
+  // كل شفت 8 ساعات (مرة واحدة): الشفتات الأصلية تأخذ أوقاتها الجديدة المتصلة (5ص–1م، 1م–9م، 9م–5ص)، وأي شفت آخر تُضبط نهايته على بدايته + 8 ساعات
+  const ensureEightHours = (entity, seed) => {
+    const flag = `nc:${entity}-8h`;
+    if (storage.getItem(flag) === SHIFT_8H_FIX) return;
+    const rows = read(entity);
+    if (rows) {
+      const bySeed = Object.fromEntries(seed.map((s) => [s.id, s]));
+      const plus8 = (t) => { const [h, m] = t.split(':').map(Number); const v = (h * 60 + m + 480) % 1440; return `${String(Math.floor(v / 60)).padStart(2, '0')}:${String(v % 60).padStart(2, '0')}`; };
+      write(entity, rows.map((r) => (bySeed[r.id] ? { ...r, start: bySeed[r.id].start, end: bySeed[r.id].end } : /^\d\d:\d\d$/.test(r.start || '') ? { ...r, end: plus8(r.start) } : r)));
+    }
+    storage.setItem(flag, SHIFT_8H_FIX);
+  };
+  const prep = (entity) => {
+    ensure();
+    if (entity === 'shifts') { ensureShifts(); ensureEightHours('shifts', SEED_SHIFTS); }
+    if (entity === 'overtime') { ensureOvertime(); ensureEightHours('overtime', SEED_OVERTIME); }
+  };
   return {
     mode: 'local',
     async list(entity) { prep(entity); return read(entity) || []; },

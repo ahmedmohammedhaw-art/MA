@@ -5,7 +5,7 @@ window.addEventListener('load', () => setTimeout(async () => {
   const errs = window.__errs || [];
   const logs = window.__log.join('|');
   ok('map created + layers', logs.includes('Map') && logs.includes('layer zones-fill') && logs.includes('layer roads-line') && logs.includes('layer sel-line'));
-  ok('sources filled', logs.includes('setData zones 1') && logs.includes('setData roads 0') && logs.includes('setData roads-ref 8854') && logs.includes('setData hoods 39') && logs.includes('layer zones-casing'));
+  ok('sources filled', logs.includes('setData zones 1') && logs.includes('setData roads 0') && logs.includes('setData roads-ref 8854') && logs.includes('setData hoods 35') && logs.includes('layer zones-casing'));
   {
     const zoneGeom = window.__map.sources.zones.data.features[0].geometry;
     const ref = window.__map.sources['roads-ref'].data.features;
@@ -120,13 +120,17 @@ window.addEventListener('load', () => setTimeout(async () => {
   ok('basemap toggle', (document.querySelector('#btn-basemap').click(), window.__log.some((l) => l === 'vis streets visible')));
   // نقر على الخريطة داخل حي مركزي (قرب الحرم) وخارج كل النطاقات
   // نقطة داخل حي تجريبي في «النطاق الثاني (شمالي شرقي)» (اتجاه 15° على بعد 5.2 كم)
-  const s15 = Math.PI / 12; window.__map.h.click({ lngLat: { lng: 39.8262 + Math.sin(s15) * 5.2 / (111.32 * Math.cos(21.4225 * Math.PI / 180)), lat: 21.4225 + Math.cos(s15) * 5.2 / 110.57 }, originalEvent: { target: document.body } });
+  // نقطة داخل حي العزيزية الحقيقي داخل حد النطاق (أول نقطة في المسار 1)
+  const inPt = window.__map.sources['truck-routes'].data.features[0].geometry.coordinates[0];
+  document.querySelector('[data-tab="where"]').click(); // تبويب «نطاقي»: النقر يحدد الموقع (لا يفتح تفاصيل الحي)
+  window.__map.h.click({ lngLat: { lng: inPt[0], lat: inPt[1] }, originalEvent: { target: document.body } });
   const w1 = document.querySelector('#panel .where').textContent;
   ok('click resolves zone+hood', /النطاق الثاني/.test(w1) && /حي /.test(w1) && !/حي حي/.test(w1));
+  ok('no demo hoods from outside the zone (الزاهر/الرصيفة/الشوقية/العتيبية)', !/الزاهر|الرصيفة|الشوقية|العتيبية/.test(w1) && JSON.parse(localStorage.getItem('nc:neighborhoods')).every((n) => !(n.zone_id === 'z2' && /^n\d+$/.test(n.id))) && !JSON.parse(localStorage.getItem('nc:neighborhoods')).some((n) => /الزاهر|الرصيفة|الشوقية|العتيبية/.test(n.name)));
   ok('inside my zone notice + coordinates', !!document.querySelector('#panel .notice.ok') && /\d+\.\d{5}, \d+\.\d{5}/.test(document.querySelector('#panel .where-pos').textContent));
   window.__map.h.click({ lngLat: { lng: 39.8262 + 0.0089, lat: 21.4225 + 0.0083 }, originalEvent: { target: document.body } });
   ok('click anywhere is located; outside my zone shows distance', /أنت خارج نطاقك/.test(document.querySelector('#panel').textContent) && /يبعد عنك [٠-٩\d]/.test(document.querySelector('#panel').textContent) && !!document.querySelector('#panel .where-pos') && !/العقد المسؤول/.test(document.querySelector('#panel').textContent));
-  window.__map.h.click({ lngLat: { lng: 39.8262 + Math.sin(s15) * 5.2 / (111.32 * Math.cos(21.4225 * Math.PI / 180)), lat: 21.4225 + Math.cos(s15) * 5.2 / 110.57 }, originalEvent: { target: document.body } });
+  window.__map.h.click({ lngLat: { lng: inPt[0], lat: inPt[1] }, originalEvent: { target: document.body } });
   ok('contract shown for pick', /العقد المسؤول/.test(document.querySelector('#panel').textContent));
   ok('me marker', document.querySelectorAll('.me-dot').length === 1);
   window.__map.h.click({ lngLat: { lng: 40.6, lat: 22.2 }, originalEvent: { target: document.body } });
@@ -144,15 +148,15 @@ window.addEventListener('load', () => setTimeout(async () => {
   // حساب مستقل لتوقيت الرياض (UTC+3) للمقارنة مع الواجهة
   const rNow = () => { const d = new Date(Date.now() + 3 * 3600e3); return d.getUTCHours() * 60 + d.getUTCMinutes(); };
   const expectActive = (list, m) => list.filter(([, s, e]) => (s < e ? m >= s && m < e : m >= s || m < e)).map(([n]) => n);
-  const SEED = [['Shift A', 300, 780], ['Shift B', 840, 1260], ['Shift C', 1320, 360]];
+  const SEED = [['Shift A', 300, 780], ['Shift B', 780, 1260], ['Shift C', 1260, 300]];
   ok('shifts: seeded into local DB on first use', JSON.parse(localStorage.getItem('nc:shifts')).length === 3);
   const exp0 = expectActive(SEED, rNow());
   ok('shifts: fab shows active status', fab.querySelector('[data-fab-sub]').textContent === (exp0.length ? exp0.join(' + ') : 'لا يوجد شفت نشط'));
   fab.click(); await sl(300);
   ok('shifts: 3 cards from DB', document.querySelectorAll('.shift-card').length === 3);
-  ok('shifts: seed content', /Shift A/.test(txt()) && /Shift B/.test(txt()) && /Shift C/.test(txt()) && /05:00 AM/.test(txt()) && /01:00 PM/.test(txt()) && /02:00 PM/.test(txt()) && /09:00 PM/.test(txt()) && /10:00 PM/.test(txt()) && /06:00 AM/.test(txt()));
+  ok('shifts: seed content', /Shift A/.test(txt()) && /Shift B/.test(txt()) && /Shift C/.test(txt()) && /05:00 AM/.test(txt()) && /01:00 PM/.test(txt()) && /09:00 PM/.test(txt()) && !/02:00 PM|10:00 PM|06:00 AM/.test(txt()));
   ok('shifts: C marked next-day', /اليوم التالي/.test(document.querySelector('[data-shift-id="shift-c"]').textContent) && !/اليوم التالي/.test(document.querySelector('[data-shift-id="shift-a"]').textContent));
-  ok('shifts: durations', /8 ساعات/.test(txt()) && /7 ساعات/.test(txt()));
+  ok('shifts: every shift is 8 hours', [...document.querySelectorAll('.shift-card')].every((c) => /8 ساعات/.test(c.textContent)) && !/7 ساعات/.test(txt()));
   const activeNames = () => [...document.querySelectorAll('.shift-card.active h3')].map((h) => h.textContent.trim()).sort().join(',');
   ok('shifts: active highlighted = Riyadh time', activeNames() === exp0.slice().sort().join(','));
   ok('shifts: active/none banner', exp0.length ? !!document.querySelector('[data-live="remain"]') && !!document.querySelector('.shift-progress') : /لا يوجد شفت نشط حاليًا/.test(txt()));
@@ -180,7 +184,7 @@ window.addEventListener('load', () => setTimeout(async () => {
   ok('shifts: saved + view updated', document.querySelectorAll('.shift-card').length === 4 && /Shift A1/.test(txt()) && /Shift B/.test(txt()) && /Shift D/.test(txt()) && /11:30 PM/.test(txt()) && /7 ساعات و30 دقيقة/.test(txt()));
   const db = JSON.parse(localStorage.getItem('nc:shifts'));
   ok('shifts: persisted in DB', db.length === 4 && db.map((s) => s.name).join() === 'Shift A1,Shift B,Shift C,Shift D' && db.find((s) => s.name === 'Shift C').start === '23:30');
-  const exp1 = expectActive([['Shift A1', 360, 840], ['Shift B', 840, 1260], ['Shift C', 1410, 420], ['Shift D', 780, 840]], rNow());
+  const exp1 = expectActive([['Shift A1', 360, 840], ['Shift B', 780, 1260], ['Shift C', 1410, 420], ['Shift D', 780, 840]], rNow());
   ok('shifts: active recomputed after edit', activeNames() === exp1.slice().sort().join(','));
   document.querySelector('#modal-root [data-close]').click(); await sl(50);
   fab.click(); await sl(300);

@@ -626,7 +626,10 @@ fieldset.shift-edit legend { padding: 0 var(--sp-2); font-weight: var(--fw-bold)
 }/* القوائم لا تتجاوز عرض الشريط (النص الطويل يُختصر بنقاط بدل شريط تمرير أفقي) + أشرطة تمرير رفيعة بلون الثيم */
 .list { grid-template-columns: minmax(0, 1fr); }
 .side-body { overflow-x: hidden; }
-.side-body, .modal, .search-results, .pop-3d { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--c-primary) 55%, transparent) transparent; }
+.side-body, .modal, .search-results, .pop-3d { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--c-primary) 55%, transparent) transparent; }/* أشرطة التمرير في كل مكان (النوافذ وجداولها والقوائم): رفيعة بلون الثيم بدل الشريط الرمادي الافتراضي */
+* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--c-primary) 60%, transparent) transparent; }
+*:hover { scrollbar-color: var(--c-primary) transparent; }
+.modal-backdrop > .modal { scrollbar-gutter: stable; }
 .sidebar{position:relative}.maplibregl-ctrl-bottom-left{inset-inline-start:0}
 
     .admin { max-width: 1100px; margin: 0 auto; padding: var(--sp-4); }
@@ -1100,8 +1103,8 @@ const CENTER = [39.8262, 21.4225];
 // في Supabase تُزرع القيم نفسها من supabase/schema.sql. بعدها كل التعديلات تأتي من القاعدة.
 const SEED_SHIFTS = [
   { id: 'shift-a', name: 'Shift A', start: '05:00', end: '13:00', order: 1 },
-  { id: 'shift-b', name: 'Shift B', start: '14:00', end: '21:00', order: 2 },
-  { id: 'shift-c', name: 'Shift C', start: '22:00', end: '06:00', order: 3 },
+  { id: 'shift-b', name: 'Shift B', start: '13:00', end: '21:00', order: 2 },
+  { id: 'shift-c', name: 'Shift C', start: '21:00', end: '05:00', order: 3 },
 ];
 // الساعات الإضافية (الجمعة والسبت): نفس الشفتات وأوقاتها، في جدول مستقل (nc_overtime)
 const SEED_OVERTIME = SEED_SHIFTS.map((s) => ({ ...s, id: s.id.replace('shift-', 'ot-') }));
@@ -1159,6 +1162,8 @@ function buildSeed() {
   for (let i = 0; i < 6; i++) {
     const mid = i * 60 + 30;
     const zid = 'z' + (i + 2);
+    // «شمالي شرقي»: أحياؤه الحقيقية الـ11 فقط (js/realhoods.js) — بلا أحياء توضيحية مثل الزاهر والرصيفة والشوقية والعتيبية
+    if (zid === 'z2') { nid += 4; nameIdx += 4; continue; }
     addHood(zid, mid - 15, 5200, 1100);
     addHood(zid, mid + 15, 5200, 1100);
     addHood(zid, mid - 15, 9800, 1500);
@@ -1620,7 +1625,9 @@ const {CONFIG} = __m.config;
 const {ENTITIES, ENTITY_KEYS, EXTRA_TABLES} = __m.schema;
 const {buildSeed, SEED_SHIFTS, SEED_OVERTIME, realHoods, SEED_HOODS_VERSION, neZone, SEED_NE_ZONE_VERSION, neStations, SEED_NE_STATIONS_VERSION} = __m.seed;
 
-const newId = () => globalThis.crypto?.randomUUID?.() ?? 'id' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+const NE_DEMO_HOODS_FIX = '2026-12-07-ne-demo-hoods';
+const SHIFT_8H_FIX = '2026-12-07-8h';
+const newId =() => globalThis.crypto?.randomUUID?.() ?? 'id' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
 
 const emptyData = () => Object.fromEntries(ENTITY_KEYS.map((k) => [k, []]));
 
@@ -1660,6 +1667,12 @@ function createLocalAdapter(storage = globalThis.localStorage) {
       write('stations', [...rows.filter((s) => !(s.zone_id === 'z2' && /^s\d+$/.test(s.id))), ...neStations().filter((s) => !have.has(s.id))]);
       storage.setItem('nc:nestations', SEED_NE_STATIONS_VERSION);
     }
+    // الأحياء التوضيحية القديمة داخل «شمالي شرقي» (الزاهر، الرصيفة، الشوقية، العتيبية) ليست من النطاق: تُحذف مرة واحدة
+    if (storage.getItem('nc:nedemohoods') !== NE_DEMO_HOODS_FIX) {
+      const rows = read('neighborhoods') || [];
+      write('neighborhoods', rows.filter((n) => !(n.zone_id === 'z2' && /^n\d+$/.test(n.id))));
+      storage.setItem('nc:nedemohoods', NE_DEMO_HOODS_FIX);
+    }
   };
   // جدول الشفتات مستقل: يُزرع مرة واحدة فقط (لا يُعاد بعد أن يحذف المدير شفتات)، ولا يمسّه «تحميل بيانات تجريبية»
   const ensureShifts = () => {
@@ -1672,7 +1685,23 @@ function createLocalAdapter(storage = globalThis.localStorage) {
     if (read('overtime') === null) write('overtime', SEED_OVERTIME.map((s) => ({ ...s })));
     storage.setItem('nc:overtime-seeded', '1');
   };
-  const prep = (entity) => { ensure(); if (entity === 'shifts') ensureShifts(); if (entity === 'overtime') ensureOvertime(); };
+  // كل شفت 8 ساعات (مرة واحدة): الشفتات الأصلية تأخذ أوقاتها الجديدة المتصلة (5ص–1م، 1م–9م، 9م–5ص)، وأي شفت آخر تُضبط نهايته على بدايته + 8 ساعات
+  const ensureEightHours = (entity, seed) => {
+    const flag = `nc:${entity}-8h`;
+    if (storage.getItem(flag) === SHIFT_8H_FIX) return;
+    const rows = read(entity);
+    if (rows) {
+      const bySeed = Object.fromEntries(seed.map((s) => [s.id, s]));
+      const plus8 = (t) => { const [h, m] = t.split(':').map(Number); const v = (h * 60 + m + 480) % 1440; return `${String(Math.floor(v / 60)).padStart(2, '0')}:${String(v % 60).padStart(2, '0')}`; };
+      write(entity, rows.map((r) => (bySeed[r.id] ? { ...r, start: bySeed[r.id].start, end: bySeed[r.id].end } : /^\d\d:\d\d$/.test(r.start || '') ? { ...r, end: plus8(r.start) } : r)));
+    }
+    storage.setItem(flag, SHIFT_8H_FIX);
+  };
+  const prep = (entity) => {
+    ensure();
+    if (entity === 'shifts') { ensureShifts(); ensureEightHours('shifts', SEED_SHIFTS); }
+    if (entity === 'overtime') { ensureOvertime(); ensureEightHours('overtime', SEED_OVERTIME); }
+  };
   return {
     mode: 'local',
     async list(entity) { prep(entity); return read(entity) || []; },
@@ -3809,7 +3838,8 @@ function showRoad(name) {
 
 function pickPoint(pt, { fly = false } = {}) {
   // «نطاقي» يحدد مكان الموقع في الخريطة كلها (أي نطاق وأي حي)، والعقد يظهر فقط إن كان الموقع داخل النطاق الثاني
-  const res = resolveLocation(pt, state.data);
+  // الأحياء المعتمدة فقط (الـ11 في «النطاق الثاني») — لا تظهر أسماء أحياء توضيحية من خارج النطاق
+  const res = resolveLocation(pt, { ...state.data, neighborhoods: listedHoods() });
   if (res.contract && !MY_ZONE_IDS().includes(res.contract.zone_id)) res.contract = null;
   state.picked = { pt, res };
   state.tab = 'where';

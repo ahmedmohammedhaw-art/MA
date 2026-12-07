@@ -26,8 +26,8 @@ export const CENTER = [39.8262, 21.4225];
 // في Supabase تُزرع القيم نفسها من supabase/schema.sql. بعدها كل التعديلات تأتي من القاعدة.
 export const SEED_SHIFTS = [
   { id: 'shift-a', name: 'Shift A', start: '05:00', end: '13:00', order: 1 },
-  { id: 'shift-b', name: 'Shift B', start: '14:00', end: '21:00', order: 2 },
-  { id: 'shift-c', name: 'Shift C', start: '22:00', end: '06:00', order: 3 },
+  { id: 'shift-b', name: 'Shift B', start: '13:00', end: '21:00', order: 2 },
+  { id: 'shift-c', name: 'Shift C', start: '21:00', end: '05:00', order: 3 },
 ];
 // الساعات الإضافية (الجمعة والسبت): نفس الشفتات وأوقاتها، في جدول مستقل (nc_overtime)
 export const SEED_OVERTIME = SEED_SHIFTS.map((s) => ({ ...s, id: s.id.replace('shift-', 'ot-') }));
@@ -85,6 +85,8 @@ export function buildSeed() {
   for (let i = 0; i < 6; i++) {
     const mid = i * 60 + 30;
     const zid = 'z' + (i + 2);
+    // «شمالي شرقي»: أحياؤه الحقيقية الـ11 فقط (js/realhoods.js) — بلا أحياء توضيحية مثل الزاهر والرصيفة والشوقية والعتيبية
+    if (zid === 'z2') { nid += 4; nameIdx += 4; continue; }
     addHood(zid, mid - 15, 5200, 1100);
     addHood(zid, mid + 15, 5200, 1100);
     addHood(zid, mid - 15, 9800, 1500);
