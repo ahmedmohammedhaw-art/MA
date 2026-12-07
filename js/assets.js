@@ -2,6 +2,8 @@
 // حتى لا يظهر الرقم نفسه بقيمتين مختلفتين في مكانين.
 import { TRUCK_ROUTES, CONTAINERS } from './truckroutes.js';
 import { seededRandom } from './mapart.js';
+import { REAL_HOODS } from './realhoods.js';
+import { pointInPolygon } from './geo.js';
 
 // ---------------- ألوان الشفتات ----------------
 // بترتيب الشفتات: A أحمر، B أزرق، C أخضر (وما بعدها ألوان إضافية متناسقة)
@@ -31,14 +33,21 @@ const YARD_WEIGHTS = [10, 8, 10, 14, 8, 10, 6, 3];
 // ويعطي كل حاوية حجمًا ثابتًا بالياردة
 function pickBins() {
   const rnd = seededRandom(87087);
-  const order = CONTAINERS.map((c, i) => ({ c, k: rnd(), i })).sort((a, b) => a.k - b.k);
+  // الحاويات خارج الأحياء تُستبعد أولًا، ثم من الحي الأكثر حاويات، حتى تتوزع الحاويات على الأحياء بشكل متوازن
+  const hoodOf = (c) => REAL_HOODS.findIndex((h) => pointInPolygon(c.coordinates, h.geometry));
+  const items = CONTAINERS.map((c) => ({ c, h: hoodOf(c), k: rnd() }));
   const perRoute = {};
-  for (const c of CONTAINERS) perRoute[c.route] = (perRoute[c.route] || 0) + 1;
+  const perHood = {};
+  for (const it of items) { perRoute[it.c.route] = (perRoute[it.c.route] || 0) + 1; perHood[it.h] = (perHood[it.h] || 0) + 1; }
   const drop = new Set();
   let need = Math.max(0, CONTAINERS.length - CONTAINER_TOTAL);
-  for (const { c } of order) {
-    if (!need) break;
-    if (perRoute[c.route] > 2) { drop.add(c.id); perRoute[c.route]--; need--; }
+  while (need > 0) {
+    const cand = items.filter((it) => !drop.has(it.c.id) && perRoute[it.c.route] > 2);
+    if (!cand.length) break;
+    // الأولوية: خارج الأحياء، ثم الحي الأكثر حاويات، ثم عشوائي ثابت
+    cand.sort((a, b) => (a.h === -1 ? 0 : 1) - (b.h === -1 ? 0 : 1) || perHood[b.h] - perHood[a.h] || a.k - b.k);
+    const it = cand[0];
+    drop.add(it.c.id); perRoute[it.c.route]--; perHood[it.h]--; need--;
   }
   const total = YARD_WEIGHTS.reduce((a, b) => a + b, 0);
   return CONTAINERS.filter((c) => !drop.has(c.id)).map((c) => {

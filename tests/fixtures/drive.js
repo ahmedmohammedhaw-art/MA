@@ -27,12 +27,8 @@ window.addEventListener('load', () => setTimeout(async () => {
     ok('containers spread inside the zone', bins.length === 87 && bins.every((f) => inZ(f.geometry.coordinates)) && logs.includes('layer containers'));
     ok('hood separator lines always shown', window.__map.sources['hood-list'].data.features.length === 11 && logs.includes('layer hood-list-line'));
     const bar = document.querySelectorAll('#layer-bar .layer-btn');
-    ok('layer bar: 7 toggles', bar.length === 7);
-    document.querySelector('[data-layer="hoodRoads"]').click();
-    ok('toggle roads inside hoods', (window.__map.sources['roads-hood'].data?.features.length || 0) > 100 && window.__log.includes('vis roads-hood-line visible') && document.querySelector('[data-layer="hoodRoads"]').classList.contains('on'));
-    document.querySelector('[data-layer="main"]').click();
-    ok('toggle road type filter', window.__log.some((l) => l.startsWith('filter roads-ref-line') && !l.includes('"main"')));
-    document.querySelector('[data-layer="main"]').click();
+    ok('layer bar: only routes, trucks, containers', [...bar].map((b) => b.dataset.layer).join() === 'routes,trucks,containers');
+    ok('roads hidden by default', window.__log.filter((l) => l.startsWith('filter roads-ref-line')).every((l) => l.includes('__none__')) && window.__log.includes('vis roads-hood-line none') && !window.__log.includes('vis roads-hood-line visible'));
     document.querySelector('[data-layer="routes"]').click();
     ok('toggle routes hides lines and words', window.__log.includes('vis truck-routes-line none') && document.querySelectorAll('.route-end').length === 0);
     document.querySelector('[data-layer="routes"]').click();
@@ -54,26 +50,56 @@ window.addEventListener('load', () => setTimeout(async () => {
   document.querySelector('[data-act="back"]').click();
   // تبويب العقود وفلتر
   document.querySelector('[data-tab="contracts"]').click();
-  ok('contracts listed', document.querySelectorAll('#panel .list-item').length === 7);
+  const z2c = JSON.parse(localStorage.getItem('nc:contracts')).filter((c) => c.zone_id === 'z2').map((c) => 'contracts:' + c.id);
+  ok('contracts: only NE zone contracts', z2c.length >= 1 && [...document.querySelectorAll('#panel .list-item')].map((e) => e.dataset.open).join() === z2c.join());
   document.querySelector('[data-filter="contract:expired"]').click();
-  ok('filter expired', document.querySelectorAll('#panel .list-item').length === 1);
-  document.querySelector('#panel .list-item').click();
-  ok('contract detail shows hoods', /الأحياء المشمولة/.test(document.querySelector('#panel').textContent));
-  document.querySelector('[data-act="back"]').click(); document.querySelector('[data-filter="contract:expired"]').click();
+  ok('filter expired (none in NE)', document.querySelectorAll('#panel .list-item').length === 0 && !!document.querySelector('#panel .empty'));
+  document.querySelector('[data-filter="contract:expired"]').click();
   document.querySelector('[data-open="contracts:c2"]').click();
-  ok('contracts: c2 detail unchanged (4 demo hoods)', document.querySelectorAll('#panel [data-open^="neighborhoods:"]').length === 4 && !document.querySelector('#panel [data-open^="neighborhoods:hood-"]'));
+  ok('contract detail shows the 11 NE hoods', /الأحياء المشمولة/.test(document.querySelector('#panel').textContent) && document.querySelectorAll('#panel [data-open^="neighborhoods:hood-"]').length === 11);
   // الأحياء + الطرق + الإحصائيات
   document.querySelector('[data-tab="neighborhoods"]').click();
   ok('hoods listed: only the 11', document.querySelectorAll('#panel .list-item').length === 11 && [...document.querySelectorAll('#panel .list-item .title')].every((e) => /^حي /.test(e.textContent)));
   const want11 = ['حي العزيزية', 'حي الجامعة', 'حي كدي', 'حي النسيم', 'حي الهجرة', 'حي العبدية', 'حي الصفراء', 'حي العوالي', 'حي السنابل', 'حي الحسينية', 'حي المرسلات'];
   ok('hoods: exact names', [...document.querySelectorAll('#panel .list-item .title')].map((e) => e.textContent).sort().join() === want11.slice().sort().join());
+  {
+    const nums = (s) => Number(String(s).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٫]/g, '.').replace(/[^\d.]/g, ''));
+    const subs = [...document.querySelectorAll('#panel .hood-sub')].map((e) => [...e.querySelectorAll('span')].map((s) => s.textContent));
+    ok('hoods: each shows containers + road km', subs.length === 11 && subs.every(([a, b]) => /حاوية/.test(a) && /كم طرق/.test(b)) && subs.reduce((t, [a]) => t + nums(a), 0) >= 80 && subs.reduce((t, [a]) => t + nums(a), 0) <= 87 && subs.every(([, b]) => nums(b) > 0));
+    ok('hoods: zone header (NE only)', /شمالي شرقي/.test(document.querySelector('#panel .zone-head').textContent));
+  }
   document.querySelector('[data-open="neighborhoods:hood-33"]').click();
   ok('hood select highlights its real boundary', window.__map.sources['hood-detail'].data.features.length === 1 && window.__map.sources['hood-detail'].data.features[0].geometry.type === 'MultiPolygon' && window.__map.sources['hood-list'].data.features.length === 11 && window.__log.some((l) => l.startsWith('fitBounds')) && /حي الصفراء/.test(document.querySelector('#panel').textContent));
+  ok('hood detail: containers, road km, area tiles', document.querySelectorAll('#panel .hood-stats .stat').length === 4 && /حاوية داخل الحي/.test(document.querySelector('#panel').textContent) && /كم أطوال الطرق/.test(document.querySelector('#panel').textContent));
   document.querySelector('[data-act="back"]').click();
+  // ---- الطرق والنقل: كل شيء مخفي حتى يُفعَّل من التبويب ----
   document.querySelector('[data-tab="transport"]').click();
-  ok('transport lists roads+stations', document.querySelectorAll('#panel .list-item').length === 10 + 21);
+  const P = () => document.querySelector('#panel');
+  ok('transport: road kinds + stations toggles, all off', P().querySelectorAll('[data-road-kind]').length === 4 && P().querySelectorAll('[data-st-type]').length === 3 && [...P().querySelectorAll('.tr-toggle')].every((b) => b.getAttribute('aria-pressed') === 'false'));
+  ok('transport: no station markers before enabling', document.querySelectorAll('.st-marker').length === 0);
+  ok('transport: 8 NE stations listed', P().querySelectorAll('[data-open^="stations:"]').length === 8 && [...P().querySelectorAll('[data-open^="stations:"]')].every((e) => /^stations:ne-/.test(e.dataset.open)));
+  P().querySelector('[data-road-kind="main"]').click();
+  ok('transport: enabling main roads shows them', window.__log.includes('vis roads-ref-line visible') && P().querySelector('[data-road-kind="main"]').getAttribute('aria-pressed') === 'true' && window.__log.some((l) => l.startsWith('filter roads-ref-line') && l.includes('"main"')));
+  P().querySelector('[data-road-kind="hoodRoads"]').click();
+  ok('transport: roads inside hoods', (window.__map.sources['roads-hood'].data?.features.length || 0) > 100 && window.__log.includes('vis roads-hood-line visible'));
+  P().querySelector('[data-road-kind="hoodRoads"]').click(); P().querySelector('[data-road-kind="main"]').click();
+  P().querySelector('[data-st-type="transfer"]').click();
+  ok('transport: transfer stations appear as markers', document.querySelectorAll('.st-marker').length === 3);
+  P().querySelector('[data-st-type="depot"]').click(); P().querySelector('[data-st-type="bus"]').click();
+  ok('transport: all station types = 8 markers', document.querySelectorAll('.st-marker').length === 8);
+  P().querySelector('[data-st-type="transfer"]').click(); P().querySelector('[data-st-type="depot"]').click(); P().querySelector('[data-st-type="bus"]').click();
+  ok('transport: markers hidden again', document.querySelectorAll('.st-marker').length === 0);
+  ok('transport: named roads list', P().querySelectorAll('#road-list [data-road]').length === 25 && !!P().querySelector('[data-act="road-more"]'));
+  const firstRoad = P().querySelector('#road-list [data-road]').dataset.road;
+  const rq = P().querySelector('[data-road-q]'); rq.value = firstRoad; rq.dispatchEvent(new Event('input', { bubbles: true }));
+  ok('transport: road search filters', [...P().querySelectorAll('#road-list [data-road]')].every((e) => e.dataset.road.includes(firstRoad)));
+  P().querySelector('#road-list [data-road]').click();
+  ok('transport: selecting a road draws it', (window.__map.sources.selected?.data?.features.length || 0) >= 1 && !!P().querySelector('[data-act="road-clear"]'));
+  P().querySelector('[data-act="road-clear"]').click();
+  ok('transport: road cleared', (window.__map.sources.selected?.data?.features.length || 0) === 0);
+  const rq2 = P().querySelector('[data-road-q]'); rq2.value = ''; rq2.dispatchEvent(new Event('input', { bubbles: true }));
   document.querySelector('[data-tab="stats"]').click();
-  ok('stats rendered', document.querySelectorAll('.stat').length === 8 && !/NaN|ليس/.test(document.querySelector('#panel').textContent));
+  ok('stats: NE only', document.querySelectorAll('.stat').length === 9 && /شمالي شرقي/.test(P().querySelector('.zone-head').textContent) && !/NaN|undefined|ليس/.test(P().textContent) && !/النطاق الأول|النطاق الثالث/.test(P().textContent));
   // بحث
   const q = document.querySelector('#q'); q.value = 'العزيزية'; q.dispatchEvent(new Event('input'));
   ok('search results', document.querySelectorAll('#results .list-item').length >= 1);
@@ -81,7 +107,7 @@ window.addEventListener('load', () => setTimeout(async () => {
   ok('search opens detail', !!document.querySelector('[data-act="back"]'));
   // طبقات: إظهار الأحياء
   document.querySelector('#btn-layers').click();
-  ok('layers menu: hood boundaries/names option removed', !document.querySelector('[data-vis="neighborhoods"]') && !!document.querySelector('[data-vis="roads"]'));
+  ok('layers menu: hood boundaries/names option removed', !document.querySelector('[data-vis="neighborhoods"]') && !document.querySelector('[data-vis="roads"]') && !!document.querySelector('[data-vis="stations"]'));
   ok('hood labels stay removed', document.querySelectorAll('.hood-label').length === 0);
   // حدد نقطة بالنقر على الخريطة (نحاكي معالج click)
   const map = window.__mapInstance;
@@ -91,8 +117,9 @@ window.addEventListener('load', () => setTimeout(async () => {
   const s15 = Math.PI / 12; window.__map.h.click({ lngLat: { lng: 39.8262 + Math.sin(s15) * 5.2 / (111.32 * Math.cos(21.4225 * Math.PI / 180)), lat: 21.4225 + Math.cos(s15) * 5.2 / 110.57 }, originalEvent: { target: document.body } });
   const w1 = document.querySelector('#panel .where').textContent;
   ok('click resolves zone+hood', /النطاق الثاني/.test(w1) && /حي /.test(w1) && !/حي حي/.test(w1));
+  ok('inside my zone notice + coordinates', !!document.querySelector('#panel .notice.ok') && /\d+\.\d{5}, \d+\.\d{5}/.test(document.querySelector('#panel .where-pos').textContent));
   window.__map.h.click({ lngLat: { lng: 39.8262 + 0.0089, lat: 21.4225 + 0.0083 }, originalEvent: { target: document.body } });
-  ok('click in hidden zone = outside my zone', /خارج النطاقات المسجّلة/.test(document.querySelector('#panel .where').textContent) && !/العقد المسؤول/.test(document.querySelector('#panel').textContent));
+  ok('click anywhere is located; outside my zone shows distance', /أنت خارج نطاقك/.test(document.querySelector('#panel').textContent) && /يبعد عنك [٠-٩\d]/.test(document.querySelector('#panel').textContent) && !!document.querySelector('#panel .where-pos') && !/العقد المسؤول/.test(document.querySelector('#panel').textContent));
   window.__map.h.click({ lngLat: { lng: 39.8262 + Math.sin(s15) * 5.2 / (111.32 * Math.cos(21.4225 * Math.PI / 180)), lat: 21.4225 + Math.cos(s15) * 5.2 / 110.57 }, originalEvent: { target: document.body } });
   ok('contract shown for pick', /العقد المسؤول/.test(document.querySelector('#panel').textContent));
   ok('me marker', document.querySelectorAll('.me-dot').length === 1);
@@ -152,7 +179,7 @@ window.addEventListener('load', () => setTimeout(async () => {
   document.querySelector('#modal-root [data-close]').click(); await sl(50);
   fab.click(); await sl(300);
   ok('shifts: reopened reloads from DB', /Shift A1/.test(txt()) && /Shift D/.test(txt()) && document.querySelectorAll('.shift-card').length === 4);
-  ok('shifts: other data untouched', JSON.parse(localStorage.getItem('nc:zones')).length === 7 && JSON.parse(localStorage.getItem('nc:stations')).length === 21);
+  ok('shifts: other data untouched', JSON.parse(localStorage.getItem('nc:zones')).length === 7 && JSON.parse(localStorage.getItem('nc:stations')).length === 26);
   document.querySelector('#modal-root [data-close]').click();
   ok('shifts: timer stopped on close', !document.querySelector('#shifts-root'));
   // ---- الساعات الإضافية (الجمعة والسبت) ----

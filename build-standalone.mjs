@@ -18,7 +18,7 @@ function toModule(name, src, { entry = false } = {}) {
     : `__m.${name} = (() => {\n${src}\nreturn { ${exports.join(', ')} };\n})();`;
 }
 
-const order = ['geo', 'schema', 'realhoods', 'nezone', 'seed', 'config', 'analysis', 'icons', 'mapart', 'store', 'ui', 'shifts', 'roadsne', 'truckroutes', 'assets', 'shiftspanel', 'panels', 'view3d'];
+const order = ['geo', 'schema', 'realhoods', 'nezone', 'roadsne', 'truckroutes', 'seed', 'config', 'analysis', 'icons', 'mapart', 'store', 'ui', 'shifts', 'assets', 'nestats', 'shiftspanel', 'panels', 'view3d'];
 const mods = [];
 for (const n of order) mods.push(toModule(n, await rd(`js/${n}.js`)));
 mods.push(toModule('app', await rd('js/app.js'), { entry: true }));

@@ -4,7 +4,7 @@
 // كل صف يُحفظ كـ { id, data(jsonb) } فإضافة حقول جديدة لا تحتاج تعديل الجداول.
 import { CONFIG } from './config.js';
 import { ENTITIES, ENTITY_KEYS, EXTRA_TABLES } from './schema.js';
-import { buildSeed, SEED_SHIFTS, SEED_OVERTIME, realHoods, SEED_HOODS_VERSION, neZone, SEED_NE_ZONE_VERSION } from './seed.js';
+import { buildSeed, SEED_SHIFTS, SEED_OVERTIME, realHoods, SEED_HOODS_VERSION, neZone, SEED_NE_ZONE_VERSION, neStations, SEED_NE_STATIONS_VERSION } from './seed.js';
 
 export const newId = () => globalThis.crypto?.randomUUID?.() ?? 'id' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
 
@@ -24,6 +24,7 @@ export function createLocalAdapter(storage = globalThis.localStorage) {
       storage.setItem('nc:seeded', '1');
       storage.setItem('nc:hoods', SEED_HOODS_VERSION);
       storage.setItem('nc:nezone', SEED_NE_ZONE_VERSION);
+      storage.setItem('nc:nestations', SEED_NE_STATIONS_VERSION);
     }
     // متصفح زُرع قبل إضافة الأحياء الرسمية: تُضاف مرة واحدة فقط (لا يُمسّ أي سجل آخر، ولا تعود إن حذفها المدير)
     if (storage.getItem('nc:hoods') !== SEED_HOODS_VERSION) {
@@ -37,6 +38,13 @@ export function createLocalAdapter(storage = globalThis.localStorage) {
       const rows = read('zones') || [];
       write('zones', rows.map((z) => (z.id === 'z2' ? { ...z, ...neZone() } : z)));
       storage.setItem('nc:nezone', SEED_NE_ZONE_VERSION);
+    }
+    // محطات «شمالي شرقي»: المحطات التوضيحية القديمة كانت خارج الحد الأصلي، فتُستبدل مرة واحدة بمحطات داخله (لا يُمسّ غيرها)
+    if (storage.getItem('nc:nestations') !== SEED_NE_STATIONS_VERSION) {
+      const rows = read('stations') || [];
+      const have = new Set(rows.map((r) => r.id));
+      write('stations', [...rows.filter((s) => !(s.zone_id === 'z2' && /^s\d+$/.test(s.id))), ...neStations().filter((s) => !have.has(s.id))]);
+      storage.setItem('nc:nestations', SEED_NE_STATIONS_VERSION);
     }
   };
   // جدول الشفتات مستقل: يُزرع مرة واحدة فقط (لا يُعاد بعد أن يحذف المدير شفتات)، ولا يمسّه «تحميل بيانات تجريبية»
@@ -81,6 +89,7 @@ export function createLocalAdapter(storage = globalThis.localStorage) {
       storage.setItem('nc:seeded', '1');
       storage.setItem('nc:hoods', SEED_HOODS_VERSION);
       storage.setItem('nc:nezone', SEED_NE_ZONE_VERSION);
+      storage.setItem('nc:nestations', SEED_NE_STATIONS_VERSION);
     },
     auth: {
       required: false,

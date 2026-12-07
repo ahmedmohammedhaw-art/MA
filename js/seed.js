@@ -3,6 +3,11 @@
 import { destination, circlePolygon, sectorPolygon, ringLine } from './geo.js';
 import { REAL_HOODS, REAL_HOODS_VERSION } from './realhoods.js';
 import { NE_ZONE_GEOMETRY, NE_ZONE_VERSION } from './nezone.js';
+import { NE_STATIONS, NE_STATIONS_VERSION } from './truckroutes.js';
+
+// محطات «شمالي شرقي» (ترحيل، مستودع ومعدات، نقل عمال) داخل الحد الأصلي وعلى شبكة الطرق
+export const SEED_NE_STATIONS_VERSION = NE_STATIONS_VERSION;
+export const neStations = () => JSON.parse(JSON.stringify(NE_STATIONS));
 
 // الأحياء الـ11 بحدودها الرسمية (js/realhoods.js) تُضاف إلى البيانات وتظهر وحدها في قائمة «الأحياء»
 export const SEED_HOODS_VERSION = REAL_HOODS_VERSION;
@@ -103,10 +108,13 @@ export function buildSeed() {
   for (let i = 0; i < 6; i++) {
     const mid = i * 60 + 30;
     const zid = 'z' + (i + 2);
+    if (zid === 'z2') { sid += 3; continue; } // «شمالي شرقي»: محطاته الحقيقية داخل حدّه (أدناه)
     addStation(zid, 'bus', mid - 20, 6400);
     addStation(zid, 'transfer', mid, 8200);
     addStation(zid, 'depot', mid + 20, 11500);
   }
+
+  stations.push(...neStations());
 
   const status = ['active', 'active', 'active', 'pending', 'active', 'expired', 'active'];
   zones.forEach((z, i) => {

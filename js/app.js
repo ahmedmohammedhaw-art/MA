@@ -10,7 +10,8 @@ import { NE_ROADS_SOURCE } from './roadsne.js';
 import { resolveLocation, computeStats, toGeoJSON, toCSV, searchAll } from './analysis.js';
 import { initShiftsPanel } from './shiftspanel.js';
 import { initEmployeesPanel, initWastePanel, initEquipmentPanel } from './panels.js';
-import { BINS, BIN_SIZES } from './assets.js';
+import { BINS, BIN_SIZES, CONTAINER_TOTAL, EQUIPMENT_GROUPS, buildWorkforce } from './assets.js';
+import { ROAD_KINDS, areaKm2, hoodContainers, hoodRoads, zoneRoadKm, namedRoads } from './nestats.js';
 import { init3D } from './view3d.js';
 import { $, $$, esc, fmtNum, toast, download, openModal, statusBadge, fieldText, rowStyle, rowSubtitle, refName } from './ui.js';
 
@@ -27,17 +28,21 @@ const state = {
 let map = null;
 let mapLoaded = false;
 const markers = { stations: [], zoneLabels: [], hoodLabels: [], routeEnds: [], me: null };
-// طبقات الخريطة التي تُفعَّل من شريط الأيقونات (js: renderLayerBar)
+// طبقات الخريطة التي تُفعَّل من شريط الأيقونات (js: renderLayerBar). الطرق والمحطات تُفعَّل من تبويب «الطرق والنقل» فقط
 const LAYER_BAR = [
-  { k: 'main', icon: 'highway', label: 'الطرق الرئيسية', color: PALETTE.roadMain },
-  { k: 'secondary', icon: 'road', label: 'الطرق الفرعية', color: PALETTE.roadSecondary },
-  { k: 'unknown', icon: 'road-other', label: 'طرق أخرى', color: PALETTE.roadOther },
-  { k: 'hoodRoads', icon: 'hood-roads', label: 'الطرق داخل الأحياء', color: PALETTE.roadHood },
   { k: 'routes', icon: 'route', label: 'مسارات الناقلات', color: PALETTE.route },
   { k: 'trucks', icon: 'truck', label: 'الناقلات', color: PALETTE.truckCab },
   { k: 'containers', icon: 'bin', label: 'الحاويات', color: PALETTE.container },
 ];
-state.layers = { main: true, secondary: true, unknown: false, hoodRoads: false, routes: true, trucks: true, containers: true };
+// الطرق (حسب النوع + داخل الأحياء) والمحطات (حسب النوع): كلها مطفأة حتى تُفعَّل من «الطرق والنقل»
+state.layers = { main: false, secondary: false, unknown: false, hoodRoads: false, routes: true, trucks: true, containers: true };
+state.stationTypes = { transfer: false, depot: false, bus: false };
+state.road = null; // الطريق المسمّى المختار من «الطرق والنقل»
+state.roadQuery = '';
+state.roadLimit = 25;
+const MY_ZONE_IDS = () => (CONFIG.MY_ZONES?.length ? CONFIG.MY_ZONES : state.data.zones.map((z) => z.id));
+const myContracts = () => state.data.contracts.filter((c) => MY_ZONE_IDS().includes(c.zone_id));
+const myStations = () => state.data.stations.filter((s) => MY_ZONE_IDS().includes(s.zone_id));
 const store = createStore();
 
 const TABS = [
@@ -89,6 +94,14 @@ function bindStaticEvents() {
     if (b) { const [en, id] = b.dataset.open.split(':'); $('#results').hidden = true; q.value = ''; openDetail(en, id); }
   });
   $('#panel').addEventListener('click', onPanelClick);
+  // البحث في الطرق بالاسم: يحدّث القائمة فقط (لا يفقد حقل البحث تركيزه)
+  $('#panel').addEventListener('input', (e) => {
+    if (!e.target.matches('[data-road-q]')) return;
+    state.roadQuery = e.target.value;
+    state.roadLimit = 25;
+    const l = $('#road-list');
+    if (l) l.innerHTML = roadListHtml();
+  });
 }
 
 // ---------------- التبويبات ----------------
@@ -113,7 +126,16 @@ function onPanelClick(e) {
   if (open) { const [en, id] = open.dataset.open.split(':'); return openDetail(en, id); }
   const chip = e.target.closest('[data-filter]');
   if (chip) { const [k, v] = chip.dataset.filter.split(':'); state.filters[k] = state.filters[k] === v ? '' : v; return renderPanelKeepScroll(); }
+  // «الطرق والنقل»: تفعيل أنواع الطرق والمحطات على الخريطة، واختيار طريق بالاسم
+  const rk = e.target.closest('[data-road-kind]');
+  if (rk) { const k = rk.dataset.roadKind; state.layers[k] = !state.layers[k]; state.vis.roads = true; if (k === 'hoodRoads' && state.layers.hoodRoads && mapLoaded) map.getSource('roads-hood').setData(roadsInsideHoods()); applyVisibility(); return renderPanelKeepScroll(); }
+  const stt = e.target.closest('[data-st-type]');
+  if (stt) { const k = stt.dataset.stType; state.stationTypes[k] = !state.stationTypes[k]; renderMarkers(); return renderPanelKeepScroll(); }
+  const rd = e.target.closest('[data-road]');
+  if (rd) { showRoad(state.road === rd.dataset.road ? null : rd.dataset.road); return renderPanelKeepScroll(); }
   const act = e.target.closest('[data-act]')?.dataset.act;
+  if (act === 'road-more') { state.roadLimit += 25; const l = $('#road-list'); if (l) l.innerHTML = roadListHtml(); return; }
+  if (act === 'road-clear') { showRoad(null); return renderPanelKeepScroll(); }
   if (act === 'back') { state.detail = null; setSelected(null); return renderPanel(); }
   if (act === 'locate') return locateMe();
   if (act === 'fit') { const d = state.detail; const row = rowOf(d.entity, d.id); if (row) flyTo(d.entity, row); }
@@ -151,56 +173,112 @@ function renderWhere() {
     <h3 class="section">نطاقات النظافة <span class="badge">${fmtNum(visibleZones().length)} ${visibleZones().length === 1 ? 'نطاق' : 'نطاقات'}</span></h3><div class="list">${visibleZones().map((z) => listItem('zones', z)).join('') || '<div class="empty">لا توجد نطاقات بعد.</div>'}</div>`;
   }
   const r = p.res;
+  const inMine = !!r.zone && MY_ZONE_IDS().includes(r.zone.id);
   const head = r.zone?.name || 'خارج النطاقات المسجّلة';
   const sub = r.neighborhood ? hoodLabel(r.neighborhood.name) : r.nearest ? `أقرب حي: ${r.nearest.item.name} (على بعد ${fmtNum(Math.round(r.nearest.distance / 100) / 10)} كم)` : '';
+  // الموقع يُحدَّد في الخريطة كلها؛ وإن كان خارج «نطاقي» تظهر المسافة إليه
+  const mine = visibleZones()[0];
+  const away = !inMine && mine?.geometry ? distanceToZoneKm(p.pt, mine.geometry) : null;
+  const pos = `<div class="where-pos"><span>${icon('map-pin', 'sm')} موقعك على الخريطة</span><b class="ltr">${p.pt[1].toFixed(5)}, ${p.pt[0].toFixed(5)}</b></div>
+  ${inMine ? `<div class="notice ok">${icon('check', 'sm')}<span>أنت داخل نطاقك: ${esc(mine.name)}</span></div>` : mine ? `<div class="notice">${icon('info', 'sm')}<span>أنت خارج نطاقك (${esc(mine.name)})${away !== null ? ` — يبعد عنك ${fmtNum(Math.round(away * 10) / 10)} كم` : ''}</span></div>` : ''}`;
   return `<div class="where"><h2>${esc(head)}</h2><p>${esc(sub)}</p><button class="btn" data-act="locate">${icon('locate', 'sm')}<span>حدد موقعي</span></button></div>
-  ${r.contract ? `<h3 class="section">العقد المسؤول</h3><div class="list">${listItem('contracts', r.contract)}</div>` : ''}
+  ${pos}
+  ${r.contract && inMine ? `<h3 class="section">العقد المسؤول</h3><div class="list">${listItem('contracts', r.contract)}</div>` : ''}
   ${r.zone ? `<h3 class="section">النطاق</h3><div class="list">${listItem('zones', r.zone)}</div>` : ''}
   ${r.neighborhood ? `<h3 class="section">الحي</h3><div class="list">${listItem('neighborhoods', r.neighborhood)}</div>` : ''}`;
 }
 
 // ---------------- تبويب: العقود ----------------
 function renderContracts() {
+  // عقود «النطاق الثاني (شمالي شرقي)» فقط
   const f = state.filters.contract;
-  const rows = state.data.contracts.filter((c) => !f || c.status === f);
-  return `<div class="chips">${chip('contract', '', 'الكل', !f)}${Object.entries(STATUS).map(([k, s]) => chip('contract', k, `${s.label} (${fmtNum(state.data.contracts.filter((c) => c.status === k).length)})`, f === k, s.color)).join('')}</div>
+  const all = myContracts();
+  const rows = all.filter((c) => !f || c.status === f);
+  return `<div class="chips">${chip('contract', '', `الكل (${fmtNum(all.length)})`, !f)}${Object.entries(STATUS).map(([k, s]) => chip('contract', k, `${s.label} (${fmtNum(all.filter((c) => c.status === k).length)})`, f === k, s.color)).join('')}</div>
   <div class="list">${rows.map((c) => listItem('contracts', c)).join('') || '<div class="empty">لا توجد عقود مطابقة.</div>'}</div>`;
 }
 
 // ---------------- تبويب: الأحياء ----------------
+const km = (v) => fmtNum(Math.round(v * 10) / 10);
+function hoodItem(n) {
+  const c = hoodContainers(n);
+  const rd = hoodRoads(n);
+  return `<button class="list-item" data-open="neighborhoods:${esc(n.id)}"><span class="glyph" style="--glyph:${PALETTE.zone}">${icon('building')}</span><span class="grow"><div class="title">${esc(hoodLabel(n.name))}</div><div class="sub hood-sub"><span>${icon('bin', 'sm')} ${fmtNum(c.count)} حاوية</span><span>${icon('road', 'sm')} ${km(rd.km)} كم طرق</span></div></span>${icon('chevron-left', 'sm')}</button>`;
+}
 function renderHoods() {
-  const z = state.filters.hoodZone;
-  const rows = listedHoods().filter((n) => !z || n.zone_id === z).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
-  return `<div class="chips">${chip('hoodZone', '', 'كل النطاقات', !z)}${state.data.zones.map((x) => chip('hoodZone', x.id, x.name.replace(/\s*\(.*\)/, ''), z === x.id, x.color)).join('')}</div>
-  <div class="list">${rows.map((n) => listItem('neighborhoods', n)).join('') || '<div class="empty">لا توجد أحياء مطابقة.</div>'}</div>`;
+  // «النطاق الثاني (شمالي شرقي)» فقط وأحياؤه الـ11
+  const zone = visibleZones()[0];
+  const rows = listedHoods().slice().sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+  return `<div class="zone-head" style="--zc:${PALETTE.zone}"><span class="dot" style="--dot:${PALETTE.zone}"></span><b>${esc(zone?.name || 'النطاق')}</b><span class="badge">${fmtNum(rows.length)} حي</span></div>
+  <div class="list">${rows.map(hoodItem).join('') || '<div class="empty">لا توجد أحياء.</div>'}</div>`;
 }
 
 // ---------------- تبويب: الطرق والنقل ----------------
+const toggleRow = (attr, key, on, color, ic, label, sub) => `<button type="button" class="tr-toggle ${on ? 'on' : ''}" ${attr}="${key}" aria-pressed="${on}" style="--tc:${color}"><span class="tr-icon">${icon(ic, 'sm')}</span><span class="tr-text"><b>${esc(label)}</b>${sub ? `<small>${sub}</small>` : ''}</span><span class="tr-switch" aria-hidden="true"><i></i></span></button>`;
+function roadListHtml() {
+  const q = state.roadQuery.trim();
+  const all = namedRoads(clippedReferenceRoads());
+  const rows = q ? all.filter((r) => r.name.includes(q)) : all;
+  const kindC = Object.fromEntries(ROAD_KINDS.map((k) => [k.key, k.color]));
+  const items = rows.slice(0, state.roadLimit).map((r) => `<button class="list-item road-item ${state.road === r.name ? 'active' : ''}" data-road="${esc(r.name)}"><span class="glyph" style="--glyph:${kindC[r.kind]}">${icon(r.kind === 'main' ? 'highway' : r.kind === 'secondary' ? 'road' : 'road-other')}</span><span class="grow"><div class="title">${esc(r.name)}</div><div class="sub">${esc(ROAD_KINDS.find((k) => k.key === r.kind).label)} · ${km(r.km)} كم داخل النطاق</div></span>${state.road === r.name ? `<span class="badge">على الخريطة</span>` : icon('eye', 'sm')}</button>`).join('');
+  const more = rows.length > state.roadLimit ? `<button class="btn sm" data-act="road-more">عرض المزيد (${fmtNum(rows.length - state.roadLimit)})</button>` : '';
+  return `<div class="list">${items || '<div class="empty">لا توجد طرق بهذا الاسم.</div>'}</div>${more}`;
+}
 function renderTransport() {
-  const rt = state.filters.road;
-  const st = state.filters.station;
-  const roads = state.data.roads.filter((r) => !rt || r.type === rt);
-  const stations = state.data.stations.filter((s) => !st || s.type === st);
-  const count = (arr, k, v) => arr.filter((x) => x[k] === v).length;
-  return `<h3 class="section" style="margin-top:0">الطرق</h3>
-  <div class="chips">${chip('road', '', 'الكل', !rt)}${Object.entries(ROAD_TYPES).map(([k, t]) => chip('road', k, `${t.label} (${fmtNum(count(state.data.roads, 'type', k))})`, rt === k, t.color)).join('')}</div>
-  <div class="list">${roads.map((r) => listItem('roads', r)).join('') || '<div class="empty">لا توجد طرق مطابقة.</div>'}</div>
-  <h3 class="section">المحطات</h3>
-  <div class="chips">${chip('station', '', 'الكل', !st)}${Object.entries(STATION_TYPES).map(([k, t]) => chip('station', k, `${t.label} (${fmtNum(count(state.data.stations, 'type', k))})`, st === k, t.color)).join('')}</div>
-  <div class="list">${stations.map((s) => listItem('stations', s)).join('') || '<div class="empty">لا توجد محطات مطابقة.</div>'}</div>`;
+  const ref = clippedReferenceRoads();
+  const rk = zoneRoadKm(ref);
+  const named = namedRoads(ref);
+  const sts = myStations();
+  const stOf = (t) => sts.filter((s) => s.type === t);
+  return `<p class="shift-hint" style="margin:0 0 8px">${icon('info', 'sm')} كل الطرق والمحطات مخفية على الخريطة — فعّل ما تريد من هنا.</p>
+  <h3 class="section" style="margin-top:0">طبقات الطرق</h3>
+  <div class="tr-toggles">${ROAD_KINDS.map((k) => toggleRow('data-road-kind', k.key, state.layers[k.key], k.color, k.icon, k.label, `${km(rk.byKind[k.key])} كم`)).join('')}
+  ${toggleRow('data-road-kind', 'hoodRoads', state.layers.hoodRoads, PALETTE.roadHood, 'hood-roads', 'الطرق داخل الأحياء', 'داخل الأحياء الـ11')}</div>
+  <h3 class="section">الطرق بالاسم <span class="badge" style="--badge:var(--c-text-muted)">${fmtNum(named.length)}</span></h3>
+  <div class="search road-search">${icon('search', 'sm')}<input class="input" type="search" data-road-q placeholder="ابحث عن طريق بالاسم…" value="${esc(state.roadQuery)}" aria-label="بحث في الطرق"></div>
+  ${state.road ? `<button class="btn sm ghost" data-act="road-clear">${icon('x', 'sm')}<span>إخفاء «${esc(state.road)}»</span></button>` : ''}
+  <div id="road-list">${roadListHtml()}</div>
+  <h3 class="section">المحطات والمستودعات</h3>
+  <div class="tr-toggles">${Object.entries(STATION_TYPES).map(([k, t]) => toggleRow('data-st-type', k, state.stationTypes[k], t.color, t.icon, { transfer: 'محطات الترحيل', depot: 'المستودع والمعدات', bus: 'محطات نقل العمال' }[k] || t.label, `${fmtNum(stOf(k).length)} على الخريطة`)).join('')}</div>
+  <div class="list">${sts.map((s) => listItem('stations', s)).join('') || '<div class="empty">لا توجد محطات في النطاق.</div>'}</div>`;
 }
 
-// ---------------- تبويب: إحصائيات ----------------
+// ---------------- تبويب: إحصائيات (النطاق الثاني فقط) ----------------
 function renderStats() {
-  const s = computeStats(state.data);
-  const tile = (text, l) => `<div class="stat"><b>${text}</b><span>${l}</span></div>`;
+  const tile = (text, l, ic) => `<div class="stat">${ic ? `<i class="stat-ic">${icon(ic, 'sm')}</i>` : ''}<b>${text}</b><span>${l}</span></div>`;
   const n = fmtNum;
-  const maxW = Math.max(1, ...s.byZone.map((z) => z.workers));
-  return `<div class="stat-grid">${tile(n(s.zones), 'نطاق')}${tile(`${n(s.activeContracts)} / ${n(s.contracts)}`, 'عقود سارية من الإجمالي')}${tile(n(s.neighborhoods), 'حي')}${tile(n(s.stations), 'محطة')}${tile(n(s.workers), 'عامل (عقود سارية)')}${tile(n(s.vehicles), 'آلية (عقود سارية)')}${tile(n(s.roadKm), 'كم طرق مسجّلة')}${tile(n(s.roads), 'طريق')}</div>
-  <h3 class="section">العمال حسب النطاق (كل العقود)</h3>
-  ${s.byZone.map((z) => `<div class="bar-row"><span>${esc(z.zone.name)}</span><b>${fmtNum(z.workers)}</b><div class="bar" style="--bar:${z.zone.color}"><i style="width:${Math.round((z.workers / maxW) * 100)}%"></i></div></div>`).join('')}
+  const zone = visibleZones()[0];
+  const cs = myContracts();
+  const hoods = listedHoods();
+  const sts = myStations();
+  const rk = zoneRoadKm(clippedReferenceRoads());
+  const wf = buildWorkforce();
+  const eqTotal = EQUIPMENT_GROUPS.reduce((a, g) => a + g.items.reduce((x, i) => x + i.count, 0), 0);
+  const routesKm = TRUCK_ROUTES.reduce((a, r) => a + r.length_m, 0) / 1000;
+  const hoodRows = hoods.map((h) => ({ h, c: hoodContainers(h).count, r: hoodRoads(h).km })).sort((a, b) => b.c - a.c || b.r - a.r);
+  const maxC = Math.max(1, ...hoodRows.map((x) => x.c));
+  const maxR = Math.max(1, ...hoodRows.map((x) => x.r));
+  const bar = (label, val, txt, max, color) => `<div class="bar-row"><span>${label}</span><b>${txt}</b><div class="bar" style="--bar:${color}"><i style="width:${Math.round((val / max) * 100)}%"></i></div></div>`;
+  return `<div class="zone-head" style="--zc:${PALETTE.zone}"><span class="dot" style="--dot:${PALETTE.zone}"></span><b>${esc(zone?.name || '')}</b><span class="badge">${n(Math.round(areaKm2(zone?.geometry)))} كم²</span></div>
+  <div class="stat-grid">
+    ${tile(`${n(cs.filter((c) => c.status === 'active').length)} / ${n(cs.length)}`, 'عقود سارية', 'file-text')}
+    ${tile(n(hoods.length), 'حي', 'building')}
+    ${tile(n(CONTAINER_TOTAL), 'حاوية', 'bin')}
+    ${tile(n(TRUCK_ROUTES.length), 'ناقلة على مسارات', 'truck')}
+    ${tile(km(routesKm), 'كم مسارات الناقلات', 'route')}
+    ${tile(km(rk.km), 'كم طرق داخل النطاق', 'road')}
+    ${tile(n(wf.total), 'موظف', 'users')}
+    ${tile(n(eqTotal), 'قطعة معدات', 'screwdriver')}
+    ${tile(n(sts.length), 'محطة ومستودع', 'warehouse')}
+  </div>
+  <h3 class="section">الحاويات حسب الحي</h3>
+  ${hoodRows.map((x) => bar(esc(hoodLabel(x.h.name)), x.c, n(x.c), maxC, PALETTE.container || '#2bb39a')).join('')}
+  <h3 class="section">أطوال الطرق حسب الحي (كم)</h3>
+  ${hoodRows.slice().sort((a, b) => b.r - a.r).map((x) => bar(esc(hoodLabel(x.h.name)), x.r, km(x.r), maxR, PALETTE.roadSecondary)).join('')}
+  <h3 class="section">الطرق داخل النطاق حسب النوع (كم)</h3>
+  ${ROAD_KINDS.map((k) => bar(esc(k.label), rk.byKind[k.key], km(rk.byKind[k.key]), Math.max(1, rk.km), k.color)).join('')}
   <h3 class="section">المحطات حسب النوع</h3>
-  ${Object.entries(STATION_TYPES).map(([k, t]) => `<div class="bar-row"><span>${icon(t.icon, 'sm')} ${esc(t.label)}</span><b>${fmtNum(s.stationsByType[k] || 0)}</b><div class="bar" style="--bar:${t.color}"><i style="width:${s.stations ? Math.round(((s.stationsByType[k] || 0) / s.stations) * 100) : 0}%"></i></div></div>`).join('')}`;
+  ${Object.entries(STATION_TYPES).map(([k, t]) => { const c = sts.filter((s) => s.type === k).length; return bar(`${icon(t.icon, 'sm')} ${esc(t.label)}`, c, n(c), Math.max(1, sts.length), t.color); }).join('')}`;
 }
 
 // ---------------- التفاصيل ----------------
@@ -233,9 +311,21 @@ function renderDetail() {
     extra = `${cs.length ? `<h3 class="section">العقود</h3><div class="list">${cs.map((c) => listItem('contracts', c)).join('')}</div>` : ''}${ns.length ? `<h3 class="section">الأحياء (${fmtNum(ns.length)})</h3><div class="list">${ns.map((n) => listItem('neighborhoods', n)).join('')}</div>` : ''}`;
   }
   if (entity === 'contracts') {
-    const ns = state.data.neighborhoods.filter((n) => n.zone_id === row.zone_id && !isAddedHood(n));
-    extra = ns.length ? `<h3 class="section">الأحياء المشمولة (${fmtNum(ns.length)})</h3><div class="list">${ns.map((n) => listItem('neighborhoods', n)).join('')}</div>` : '';
+    // أحياء «النطاق الثاني» الـ11 المشمولة بالعقد
+    const ns = MY_ZONE_IDS().includes(row.zone_id) ? listedHoods() : [];
+    extra = ns.length ? `<h3 class="section">الأحياء المشمولة (${fmtNum(ns.length)})</h3><div class="list">${ns.map(hoodItem).join('')}</div>` : '';
   }
+  if (entity === 'neighborhoods') {
+    const c = hoodContainers(row);
+    const rd = hoodRoads(row);
+    const tile = (b, l, ic) => `<div class="stat"><i class="stat-ic">${icon(ic, 'sm')}</i><b>${b}</b><span>${l}</span></div>`;
+    extra = `<div class="stat-grid hood-stats" style="margin-top:12px">${tile(fmtNum(c.count), 'حاوية داخل الحي', 'bin')}${tile(km(rd.km), 'كم أطوال الطرق', 'road')}${tile(km(areaKm2(row.geometry)), 'كم² مساحة الحي', 'building')}${tile(fmtNum(rd.names), 'طريق مسمّى', 'route')}</div>
+    <h3 class="section">الحاويات حسب الحجم</h3>
+    ${BIN_SIZES.map((s) => `<div class="bar-row"><span><span class="dot" style="--dot:${s.color}"></span> ${esc(s.label)} <small style="color:var(--c-text-muted)">(${esc(s.range)})</small></span><b>${fmtNum(c.bySize[s.key])}</b><div class="bar" style="--bar:${s.color}"><i style="width:${c.count ? Math.round((c.bySize[s.key] / c.count) * 100) : 0}%"></i></div></div>`).join('')}
+    <h3 class="section">الطرق داخل الحي حسب النوع (كم)</h3>
+    ${ROAD_KINDS.map((k) => `<div class="bar-row"><span>${esc(k.label)}</span><b>${km(rd.byKind[k.key])}</b><div class="bar" style="--bar:${k.color}"><i style="width:${rd.km ? Math.round((rd.byKind[k.key] / rd.km) * 100) : 0}%"></i></div></div>`).join('')}`;
+  }
+  if (entity === 'stations' && state.stationTypes[row.type] === false) { state.stationTypes[row.type] = true; renderMarkers(); }
   return `<button class="btn sm ghost" data-act="back">${icon('chevron-right', 'sm')}<span>رجوع</span></button>
   <div class="card" style="margin-top:8px"><div style="display:flex;gap:12px;align-items:center"><span class="glyph" style="--glyph:${st.color}">${icon(st.icon)}</span><div><div style="font-size:var(--fs-lg);font-weight:700">${esc(row.name)}</div><div class="sub" style="color:var(--c-text-muted);font-size:var(--fs-sm)">${esc(def.singular)}</div></div></div>
   <dl class="kv">${kv}</dl><button class="btn sm" data-act="fit">${icon('map-pin', 'sm')}<span>عرض على الخريطة</span></button></div>${extra}`;
@@ -245,7 +335,11 @@ function renderDetail() {
 function renderSearch(text) {
   const box = $('#results');
   if (!text.trim()) { box.hidden = true; return; }
-  const found = searchAll(state.data, text, 10);
+  // نتائج البحث من «النطاق الثاني» فقط
+  const mineIds = MY_ZONE_IDS();
+  const hoodIds = new Set(listedHoods().map((h) => h.id));
+  const ok = ({ entity, row }) => (entity === 'contracts' || entity === 'stations' ? mineIds.includes(row.zone_id) : entity === 'zones' ? mineIds.includes(row.id) : entity === 'neighborhoods' ? hoodIds.has(row.id) : entity === 'roads' ? !/^r\d+$/.test(row.id) : true);
+  const found = searchAll(state.data, text, 60).filter(ok).slice(0, 10);
   box.innerHTML = found.length ? `<div class="list">${found.map(({ entity, row }) => listItem(entity, row)).join('')}</div>` : '<div class="empty">لا توجد نتائج.</div>';
   box.hidden = false;
 }
@@ -495,6 +589,14 @@ function renderMarkers() {
       add(word('end', 'النهاية'), c[c.length - 1]);
     });
   }
+  // علامات المحطات (ترحيل، مستودع ومعدات، نقل عمال) لـ«النطاق الثاني»: تظهر فقط لما يُفعَّل نوعها من «الطرق والنقل»
+  for (const s of myStations()) {
+    if (!state.stationTypes[s.type] || s.geometry?.type !== 'Point') continue;
+    const t = STATION_TYPES[s.type] || {};
+    const node = el(`<button type="button" class="st-marker" data-id="${esc(s.id)}" style="--sc:${t.color || '#176950'}" title="${esc(s.name)}" aria-label="${esc(s.name)}"><span class="st-pin">${icon(t.icon || 'map-pin', 'sm')}</span><span class="st-label">${esc(s.name)}</span></button>`);
+    node.addEventListener('click', (e) => { e.stopPropagation(); openDetail('stations', s.id); });
+    markers.stations.push(new maplibregl.Marker({ element: node, anchor: 'bottom' }).setLngLat(s.geometry.coordinates).addTo(map));
+  }
   // الناقلات: أسطول مستقل، ناقلة لكل مسار (رمز مرسوم على الخريطة، طبقة trucks)
   if (!fleet.length) fleet = TRUCK_ROUTES.map((r, i) => buildTruck(r, i));
   startTrucks();
@@ -614,11 +716,33 @@ function flyTo(entity, row) {
   if (b) map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: window.innerWidth <= 860 ? { top: 40, bottom: 260, left: 30, right: 30 } : { top: 40, bottom: 40, left: 40, right: 40 }, maxZoom: 15 });
 }
 
+// أقرب مسافة (كم) من نقطة إلى حدّ النطاق (أقرب نقطة على أضلاعه)
+function distanceToZoneKm(pt, geom) {
+  const polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.coordinates;
+  const kx = Math.cos((pt[1] * Math.PI) / 180);
+  let best = Infinity;
+  for (const poly of polys) for (const ring of poly) for (let i = 1; i < ring.length; i++) {
+    const a = ring[i - 1], b = ring[i];
+    const ax = (b[0] - a[0]) * kx, ay = b[1] - a[1], L2 = ax * ax + ay * ay;
+    const t = L2 ? Math.max(0, Math.min(1, (((pt[0] - a[0]) * kx) * ax + (pt[1] - a[1]) * ay) / L2)) : 0;
+    best = Math.min(best, haversine(pt, [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]));
+  }
+  return best / 1000;
+}
+
+// إظهار طريق مسمّى واحد على الخريطة (من «الطرق والنقل»)، بنفس لون التمييز
+function showRoad(name) {
+  state.road = name;
+  if (!mapLoaded) return;
+  const r = name ? namedRoads(clippedReferenceRoads()).find((x) => x.name === name) : null;
+  map.getSource('selected').setData({ type: 'FeatureCollection', features: r ? [{ type: 'Feature', properties: {}, geometry: r.geometry }] : [] });
+  if (r) { const b = bbox([r.geometry]); if (b) map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 60, maxZoom: 15, duration: 1200 }); toast(`${r.name}: ${km(r.km)} كم`); }
+}
+
 function pickPoint(pt, { fly = false } = {}) {
-  // «نطاقي» يحدد الموقع ضمن النطاقات المتاحة فقط؛ خارجها = «خارج النطاقات المسجّلة»
-  const zones = visibleZones();
-  const res = resolveLocation(pt, { ...state.data, zones });
-  if (res.contract && !zones.some((z) => z.id === res.contract.zone_id)) res.contract = null;
+  // «نطاقي» يحدد مكان الموقع في الخريطة كلها (أي نطاق وأي حي)، والعقد يظهر فقط إن كان الموقع داخل النطاق الثاني
+  const res = resolveLocation(pt, state.data);
+  if (res.contract && !MY_ZONE_IDS().includes(res.contract.zone_id)) res.contract = null;
   state.picked = { pt, res };
   state.tab = 'where';
   state.detail = null;
@@ -668,7 +792,7 @@ function renderBasemapBtn() {
 }
 
 function renderLayersPop() {
-  const items = [['zones', 'النطاقات'], ['roads', 'الطرق'], ['stations', 'الناقلات ومساراتها']];
+  const items = [['zones', 'النطاقات'], ['stations', 'الناقلات ومساراتها']]; // الطرق تُفعَّل من «الطرق والنقل» فقط
   const pop = $('#layers-pop');
   pop.innerHTML = items.map(([k, l]) => `<label style="display:flex;gap:8px;align-items:center;padding:6px 0;cursor:pointer"><input type="checkbox" data-vis="${k}" ${state.vis[k] ? 'checked' : ''}> ${l}</label>`).join('');
   pop.onchange = (e) => { const k = e.target.dataset.vis; if (k) { state.vis[k] = e.target.checked; applyVisibility(); } };

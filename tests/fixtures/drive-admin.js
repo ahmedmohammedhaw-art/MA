@@ -13,16 +13,16 @@ window.addEventListener('load', async () => {
     ok('zones table rows', document.querySelectorAll('tbody tr').length === 7);
     // إضافة محطة
     document.querySelector('[data-tab="stations"]').click();
-    ok('stations rows', document.querySelectorAll('tbody tr').length === 21);
+    ok('stations rows', document.querySelectorAll('tbody tr').length === 26);
     document.querySelector('#a-add').click(); await sleep(50);
     setVal('#f_name', 'محطة جديدة'); setVal('#g_lat', '21.43'); setVal('#g_lng', '39.83');
     document.querySelector('#save').click(); await sleep(200);
-    ok('station added', document.querySelectorAll('tbody tr').length === 22);
+    ok('station added', document.querySelectorAll('tbody tr').length === 27);
     // تحقق: إحداثيات خاطئة
     document.querySelector('#a-add').click(); await sleep(50);
     setVal('#f_name', 'خطأ'); setVal('#g_lat', '139'); setVal('#g_lng', '39');
     document.querySelector('#save').click(); await sleep(100);
-    ok('invalid coords rejected', !document.querySelector('#form-err').hidden && document.querySelectorAll('tbody tr').length === 22);
+    ok('invalid coords rejected', !document.querySelector('#form-err').hidden && document.querySelectorAll('tbody tr').length === 27);
     document.querySelector('[data-close]').click(); await sleep(50);
     // تعديل أول محطة
     document.querySelector('[data-edit]').click(); await sleep(50);
@@ -31,7 +31,7 @@ window.addEventListener('load', async () => {
     // حذف مع تأكيد
     document.querySelector('[data-del]').click(); await sleep(50);
     document.querySelector('[data-ok]').click(); await sleep(200);
-    ok('station deleted', document.querySelectorAll('tbody tr').length === 21);
+    ok('station deleted', document.querySelectorAll('tbody tr').length === 26);
     // إضافة نطاق بهندسة JSON
     document.querySelector('[data-tab="zones"]').click();
     document.querySelector('#a-add').click(); await sleep(50);
