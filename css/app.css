@@ -396,6 +396,7 @@ fieldset.shift-edit legend { padding: 0 var(--sp-2); font-weight: var(--fw-bold)
   --tool-basemap: #e6b450;  /* تبديل الخريطة — عنبري */
   --tool-layers: #55b2e8;   /* الطبقات — سماوي */
   --tool-3d: #9d7bea;       /* ثلاثي الأبعاد — بنفسجي */
+  --tool-full: #5cc8a0;     /* ملء الشاشة — نعناعي */
 }
 
 /* --- الأيقونات الخارجية (عمود الأزرار + شريط الطبقات) --- */
@@ -425,7 +426,8 @@ fieldset.shift-edit legend { padding: 0 var(--sp-2); font-weight: var(--fw-bold)
 #btn-basemap { --tc: var(--tool-basemap); }
 #btn-layers { --tc: var(--tool-layers); }
 #btn-3d { --tc: var(--tool-3d); }
-.map-tools .btn-3d.on, #btn-layers[aria-expanded='true'] { background: var(--tc); color: #1d1a27; border-color: transparent; box-shadow: 0 0 0 4px color-mix(in srgb, var(--tc) 35%, transparent), 0 6px 16px rgba(0, 0, 0, .3); }
+#btn-full { --tc: var(--tool-full); }
+.map-tools .btn-3d.on, #btn-full.on, #btn-layers[aria-expanded='true'] { background: var(--tc); color: #1d1a27; border-color: transparent; box-shadow: 0 0 0 4px color-mix(in srgb, var(--tc) 35%, transparent), 0 6px 16px rgba(0, 0, 0, .3); }
 
 /* --- نظام الظهور: الأيقونات تنزلق إلى مكانها تباعًا عند فتح الموقع --- */
 @keyframes dusk-in-left { from { opacity: 0; transform: translateX(-26px) scale(.9); } to { opacity: 1; transform: none; } }
@@ -441,6 +443,7 @@ fieldset.shift-edit legend { padding: 0 var(--sp-2); font-weight: var(--fw-bold)
 .map-tools > .btn:nth-child(2) { animation-delay: .08s; }
 .map-tools > .btn:nth-child(3) { animation-delay: .16s; }
 .map-tools > .btn:nth-child(4) { animation-delay: .24s; }
+.map-tools > .btn:nth-child(5) { animation-delay: .32s; }
 .layer-bar { animation: dusk-drop .5s ease-out .1s both; }
 
 /* --- نظام الظهور: النوافذ تنفتح كدائرة تتسع من زاوية الأزرار، والقوائم تنبثق من أداتها --- */
@@ -558,3 +561,8 @@ fieldset.shift-edit legend { padding: 0 var(--sp-2); font-weight: var(--fw-bold)
 * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--c-primary) 60%, transparent) transparent; }
 *:hover { scrollbar-color: var(--c-primary) transparent; }
 .modal-backdrop > .modal { scrollbar-gutter: stable; }
+/* ملء الشاشة: البديل للأجهزة التي لا تدعمه (آيفون) — الخريطة بلا شريط علوي */
+.map-wide .topbar { display: none; }
+.map-wide .app { grid-template-rows: 1fr; }
+/* الجوالات القصيرة: أزرار التكبير بجانب عمود الأدوات حتى لا تتداخل معه */
+@media (max-width: 860px) and (max-height: 760px) { .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group { margin-right: 58px; } }

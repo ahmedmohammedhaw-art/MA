@@ -55,6 +55,9 @@ const ICONS = {
   vacuum: '<path d="M6 3h4l3 10"/><rect x="9" y="13" width="11" height="6" rx="3"/><circle cx="12" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/>',
   // شاحنة كنس الشوارع (المكنسة الكهربائية): صندوق وكابينة وفرشاة دوّارة أمامية
   sweeper: '<path d="M2 15V7h10v8"/><path d="M12 10h4l3 3v2h-7"/><circle cx="6" cy="17" r="2"/><circle cx="15" cy="17" r="2"/><path d="M19 15h2"/><circle cx="20.5" cy="19" r="2"/><path d="M18.5 21.5 20.5 19l2 2.5"/>',
+  // ملء الشاشة
+  maximize: '<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>',
+  minimize: '<path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/>',
   // الوضع ثلاثي الأبعاد
   cube: '<path d="m12 2 9 5v10l-9 5-9-5V7z"/><path d="m3 7 9 5 9-5"/><path d="M12 12v10"/>',
   mountain: '<path d="m3 20 6-11 4 7 2-3 6 7z"/><path d="m7.5 12 1.5 1.5 1.5-1.5"/>',

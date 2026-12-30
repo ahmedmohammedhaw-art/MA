@@ -285,7 +285,18 @@ window.addEventListener('load', () => setTimeout(async () => {
   ok('theme: primary is mauve, not green', /^#6f52a3$|^#b39ddb$/i.test(getComputedStyle(document.documentElement).getPropertyValue('--c-primary').trim()));
   ok('tabs: each tab icon has its own color', new Set([...document.querySelectorAll('#tabs .tab')].map((t) => t.style.getPropertyValue('--tc'))).size === 5 && document.querySelectorAll('#tabs .tab-ic').length === 5);
   ok('map fabs: each its own color', new Set([...fab.parentElement.children].map((b) => getComputedStyle(b).getPropertyValue('--fc').trim())).size === 5);
-  ok('map tools: each its own color', new Set(['#btn-locate', '#btn-basemap', '#btn-layers', '#btn-3d'].map((s) => getComputedStyle(document.querySelector(s)).getPropertyValue('--tc').trim())).size === 4);
+  ok('map tools: each its own color', new Set(['#btn-locate', '#btn-basemap', '#btn-layers', '#btn-3d', '#btn-full'].map((s) => getComputedStyle(document.querySelector(s)).getPropertyValue('--tc').trim())).size === 5);
+  {
+    // ---- ملء الشاشة: النقر البرمجي يرفضه المتصفح عادةً، فيعمل البديل (الخريطة الموسّعة) ----
+    const fb = document.querySelector('#btn-full'), root = document.documentElement;
+    ok('fullscreen: button right under 3d', fb && fb.previousElementSibling?.id === 'btn-3d' && fb.querySelector('svg') && fb.title === 'ملء الشاشة');
+    const sheet0 = document.querySelector('#sidebar').className;
+    fb.click(); await sl(100);
+    const entered = root.classList.contains('map-wide') || !!document.fullscreenElement;
+    ok('fullscreen: button enters', entered && fb.classList.contains('on') && fb.title === 'الخروج من ملء الشاشة');
+    fb.click(); await sl(300);
+    ok('fullscreen: button exits and restores the list', !root.classList.contains('map-wide') && !document.fullscreenElement && !fb.classList.contains('on') && document.querySelector('#sidebar').className.trim() === sheet0.trim());
+  }
   if (window.matchMedia('(max-width: 860px)').matches) {
     const hd = document.querySelector('#sheet-handle');
     ok('mobile: sheet handle shown, resizer hidden', getComputedStyle(hd).display !== 'none' && getComputedStyle(document.querySelector('#side-resizer')).display === 'none');

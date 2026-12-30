@@ -14,6 +14,7 @@ import { BINS, BIN_SIZES, CONTAINER_TOTAL, EQUIPMENT_GROUPS, buildWorkforce } fr
 import { ROAD_KINDS, areaKm2, hoodContainers, hoodRoads, zoneRoadKm, namedRoads } from './nestats.js';
 import { init3D } from './view3d.js';
 import { initSheet, setSheet } from './sheet.js';
+import { initFullscreen } from './fullscreen.js';
 import { $, $$, esc, fmtNum, toast, download, openModal, statusBadge, fieldText, rowStyle, rowSubtitle, refName } from './ui.js';
 
 const state = {
@@ -82,6 +83,7 @@ async function boot() {
 function bindStaticEvents() {
   $('#btn-toggle').addEventListener('click', () => setSheet($('#sidebar').classList.contains('collapsed') ? 'half' : 'peek'));
   initSheet({ onResize: () => { if (mapLoaded) map.resize?.(); } });
+  initFullscreen({ onResize: () => { if (mapLoaded) map.resize?.(); } });
   $('#btn-export').addEventListener('click', openExport);
   $('#btn-locate').addEventListener('click', locateMe);
   $('#btn-basemap').addEventListener('click', toggleBasemap);

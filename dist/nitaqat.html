@@ -468,6 +468,7 @@ fieldset.shift-edit legend { padding: 0 var(--sp-2); font-weight: var(--fw-bold)
   --tool-basemap: #e6b450;  /* تبديل الخريطة — عنبري */
   --tool-layers: #55b2e8;   /* الطبقات — سماوي */
   --tool-3d: #9d7bea;       /* ثلاثي الأبعاد — بنفسجي */
+  --tool-full: #5cc8a0;     /* ملء الشاشة — نعناعي */
 }
 
 /* --- الأيقونات الخارجية (عمود الأزرار + شريط الطبقات) --- */
@@ -497,7 +498,8 @@ fieldset.shift-edit legend { padding: 0 var(--sp-2); font-weight: var(--fw-bold)
 #btn-basemap { --tc: var(--tool-basemap); }
 #btn-layers { --tc: var(--tool-layers); }
 #btn-3d { --tc: var(--tool-3d); }
-.map-tools .btn-3d.on, #btn-layers[aria-expanded='true'] { background: var(--tc); color: #1d1a27; border-color: transparent; box-shadow: 0 0 0 4px color-mix(in srgb, var(--tc) 35%, transparent), 0 6px 16px rgba(0, 0, 0, .3); }
+#btn-full { --tc: var(--tool-full); }
+.map-tools .btn-3d.on, #btn-full.on, #btn-layers[aria-expanded='true'] { background: var(--tc); color: #1d1a27; border-color: transparent; box-shadow: 0 0 0 4px color-mix(in srgb, var(--tc) 35%, transparent), 0 6px 16px rgba(0, 0, 0, .3); }
 
 /* --- نظام الظهور: الأيقونات تنزلق إلى مكانها تباعًا عند فتح الموقع --- */
 @keyframes dusk-in-left { from { opacity: 0; transform: translateX(-26px) scale(.9); } to { opacity: 1; transform: none; } }
@@ -513,6 +515,7 @@ fieldset.shift-edit legend { padding: 0 var(--sp-2); font-weight: var(--fw-bold)
 .map-tools > .btn:nth-child(2) { animation-delay: .08s; }
 .map-tools > .btn:nth-child(3) { animation-delay: .16s; }
 .map-tools > .btn:nth-child(4) { animation-delay: .24s; }
+.map-tools > .btn:nth-child(5) { animation-delay: .32s; }
 .layer-bar { animation: dusk-drop .5s ease-out .1s both; }
 
 /* --- نظام الظهور: النوافذ تنفتح كدائرة تتسع من زاوية الأزرار، والقوائم تنبثق من أداتها --- */
@@ -630,6 +633,12 @@ fieldset.shift-edit legend { padding: 0 var(--sp-2); font-weight: var(--fw-bold)
 * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--c-primary) 60%, transparent) transparent; }
 *:hover { scrollbar-color: var(--c-primary) transparent; }
 .modal-backdrop > .modal { scrollbar-gutter: stable; }
+/* ملء الشاشة: البديل للأجهزة التي لا تدعمه (آيفون) — الخريطة بلا شريط علوي */
+.map-wide .topbar { display: none; }
+.map-wide .app { grid-template-rows: 1fr; }
+/* الجوالات القصيرة: أزرار التكبير بجانب عمود الأدوات حتى لا تتداخل معه */
+@media (max-width: 860px) and (max-height: 760px) { .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group { margin-right: 58px; } }
+
 .sidebar{position:relative}.maplibregl-ctrl-bottom-left{inset-inline-start:0}
 
     .admin { max-width: 1100px; margin: 0 auto; padding: var(--sp-4); }
@@ -677,6 +686,8 @@ fieldset.shift-edit legend { padding: 0 var(--sp-2); font-weight: var(--fw-bold)
           <button class="btn icon-only" id="btn-layers" aria-label="الطبقات" title="الطبقات"><i data-icon="layers"></i></button>
           <!-- العرض ثلاثي الأبعاد: لوحة تحكم (js/view3d.js) -->
           <button class="btn icon-only btn-3d" id="btn-3d" aria-label="العرض ثلاثي الأبعاد" aria-pressed="false" aria-haspopup="true" title="العرض ثلاثي الأبعاد"><span class="btn-3d-label">3D</span></button>
+          <!-- ملء الشاشة (js/fullscreen.js) -->
+          <button class="btn icon-only" id="btn-full" aria-label="ملء الشاشة" title="ملء الشاشة"><i data-icon="maximize"></i></button>
         </div>
         <div class="card pop-3d" id="pop-3d" hidden role="dialog" aria-label="التحكم بالعرض ثلاثي الأبعاد"></div>
         <!-- أيقونات تفعيل طبقات الخريطة: المسارات، أنواع الطرق، الطرق داخل الأحياء، الحاويات (js/app.js: renderLayerBar) -->
@@ -1454,6 +1465,9 @@ const ICONS = {
   vacuum: '<path d="M6 3h4l3 10"/><rect x="9" y="13" width="11" height="6" rx="3"/><circle cx="12" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/>',
   // شاحنة كنس الشوارع (المكنسة الكهربائية): صندوق وكابينة وفرشاة دوّارة أمامية
   sweeper: '<path d="M2 15V7h10v8"/><path d="M12 10h4l3 3v2h-7"/><circle cx="6" cy="17" r="2"/><circle cx="15" cy="17" r="2"/><path d="M19 15h2"/><circle cx="20.5" cy="19" r="2"/><path d="M18.5 21.5 20.5 19l2 2.5"/>',
+  // ملء الشاشة
+  maximize: '<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>',
+  minimize: '<path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/>',
   // الوضع ثلاثي الأبعاد
   cube: '<path d="m12 2 9 5v10l-9 5-9-5V7z"/><path d="m3 7 9 5 9-5"/><path d="M12 12v10"/>',
   mountain: '<path d="m3 20 6-11 4 7 2-3 6 7z"/><path d="m7.5 12 1.5 1.5 1.5-1.5"/>',
@@ -3090,6 +3104,56 @@ function initSheet({ onResize = () => {} } = {}) {
 
 return { sheetState, setSheet, initSheet };
 })();
+__m.fullscreen = (() => {
+// زر ملء الشاشة: يعرض الموقع كله بملء الشاشة، والضغط مرة ثانية (أو Esc) يرجعه.
+// آيفون لا يسمح للمواقع بملء الشاشة، فالبديل فيه: إخفاء الشريط العلوي وتصغير القائمة لتأخذ الخريطة أكبر مساحة.
+const {icon} = __m.icons;
+const {setSheet, sheetState} = __m.sheet;
+
+function initFullscreen({ button = '#btn-full', onResize = () => {} } = {}) {
+  const btn = document.querySelector(button);
+  if (!btn) return;
+  const root = document.documentElement;
+  const request = root.requestFullscreen || root.webkitRequestFullscreen;
+  const exit = document.exitFullscreen || document.webkitExitFullscreen;
+  const native = !!request && !!(document.fullscreenEnabled ?? document.webkitFullscreenEnabled);
+  let wide = false; // وضع الخريطة الموسّعة البديل
+  let sheetBefore = 'half';
+  const isNative = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+
+  function render() {
+    const on = isNative() || wide;
+    const label = on ? 'الخروج من ملء الشاشة' : 'ملء الشاشة';
+    btn.innerHTML = icon(on ? 'minimize' : 'maximize');
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-label', label);
+    btn.title = label;
+  }
+  function setWide(on) {
+    if (on) sheetBefore = sheetState();
+    wide = on;
+    root.classList.toggle('map-wide', on);
+    setSheet(on ? 'peek' : sheetBefore);
+    render();
+    onResize();
+  }
+  btn.addEventListener('click', async () => {
+    if (wide) return setWide(false);
+    if (!native) return setWide(true);
+    if (isNative()) return exit.call(document);
+    // بعض المتصفحات المدمجة داخل التطبيقات لا تقبل الطلب ولا ترفضه: ننتظر قليلًا ثم نستخدم البديل
+    let answered = false;
+    const fallback = () => { if (!answered && !isNative() && !wide) setWide(true); answered = true; };
+    document.addEventListener('fullscreenchange', () => { answered = true; }, { once: true });
+    setTimeout(fallback, 1000);
+    try { await request.call(root); } catch { fallback(); }
+  });
+  for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => { if (isNative() && wide) setWide(false); render(); onResize(); });
+  render();
+}
+
+return { initFullscreen };
+})();
 __entries.app = () => {
 // الصفحة العامة: خريطة تفاعلية + قوائم العقود والأحياء والطرق والمحطات + إحصائيات
 const {CONFIG} = __m.config;
@@ -3107,6 +3171,7 @@ const {BINS, BIN_SIZES, CONTAINER_TOTAL, EQUIPMENT_GROUPS, buildWorkforce} = __m
 const {ROAD_KINDS, areaKm2, hoodContainers, hoodRoads, zoneRoadKm, namedRoads} = __m.nestats;
 const {init3D} = __m.view3d;
 const {initSheet, setSheet} = __m.sheet;
+const {initFullscreen} = __m.fullscreen;
 const {$, $$, esc, fmtNum, toast, download, openModal, statusBadge, fieldText, rowStyle, rowSubtitle, refName} = __m.ui;
 
 const state = {
@@ -3175,6 +3240,7 @@ async function boot() {
 function bindStaticEvents() {
   $('#btn-toggle').addEventListener('click', () => setSheet($('#sidebar').classList.contains('collapsed') ? 'half' : 'peek'));
   initSheet({ onResize: () => { if (mapLoaded) map.resize?.(); } });
+  initFullscreen({ onResize: () => { if (mapLoaded) map.resize?.(); } });
   $('#btn-export').addEventListener('click', openExport);
   $('#btn-locate').addEventListener('click', locateMe);
   $('#btn-basemap').addEventListener('click', toggleBasemap);
